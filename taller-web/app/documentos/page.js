@@ -35,8 +35,7 @@ function PagoPill({ doc }) {
   };
   const c = doc.tipo === "factura" ? map[estadoPago(doc)] : { bg: "#20262B", fg: COLORS.steel, label: "Presupuesto" };
   return (
-    <span style={{ fontSize: 11, padding
-         : "4px 8px", borderRadius: 5, background: c.bg, color: c.fg, ...HEAD }}>
+        <span style={{ fontSize: 11, padding: "4px 8px", borderRadius: 5, background: c.bg, color: c.fg, ...HEAD }}>
       {c.label}
     </span>
   );
@@ -72,12 +71,11 @@ export default function DocumentosPage() {
     setDocumentos(docsData || []);
     setClientes(clientesData || []);
     setAutos(autosData || []);
-    setCargando(false);
+        setCargando(false);
   };
 
   useEffect(() => {
-    carg
-    ar();
+    cargar();
   }, []);
 
   const abrirDoc = (id) => {
@@ -117,7 +115,6 @@ export default function DocumentosPage() {
       >
         <Plus size={16} /> Nuevo presupuesto / factura
       </button>
-
       <div style={{ display: "flex", gap: 8, marginBottom: 12 }}>
         {[
           { id: "todos", label: "Todos" },
@@ -151,10 +148,9 @@ export default function DocumentosPage() {
       )}
 
       {cargando ? (
-        <div style={{ color: COLORS.textMuted, fontSize: 14 }}>Cargando...</div>
+                <div style={{ color: COLORS.textMuted, fontSize: 14 }}>Cargando...</div>
       ) : (
-        <div style={{ display: "flex", flexDi
-                rection: "column", gap: 8 }}>
+        <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
           {listaVisible.length === 0 && (
             <div style={{ padding: 24, textAlign: "center", color: COLORS.textMuted, background: COLORS.panel, border: `1px solid ${COLORS.border}`, borderRadius: 8, fontSize: 14 }}>
               {filtro === "deudores" ? "No hay facturas pendientes de pago" : "Todavía no hay presupuestos ni facturas"}
@@ -173,8 +169,7 @@ export default function DocumentosPage() {
                     {doc.cliente_nombre} <span style={{ color: COLORS.textMuted }}>· {doc.auto_label}</span>
                   </div>
                   <div style={{ fontSize: 11, color: COLORS.textMuted, ...MONO }}>
-                    {fmtFecha(doc.fech
-                       a)} · {doc.tipo}
+                    {fmtFecha(doc.fecha)} · {doc.tipo}
                   </div>
                 </div>
               </div>
@@ -208,13 +203,12 @@ function NuevoDocumento({ clientes, autos, onCancel, onGuardado }) {
   const [itemTipo, setItemTipo] = useState("mano_obra");
   const [itemDesc, setItemDesc] = useState("");
   const [itemCant, setItemCant] = useState("1");
-  const [itemPrecio, setItemPrecio] = useState("");
+    const [itemPrecio, setItemPrecio] = useState("");
 
   const autosDelCliente = autos.filter((a) => a.cliente_id === clienteId);
 
   const addItem = () => {
-    if (!i
-        temDesc.trim() || !itemPrecio) return;
+    if (!itemDesc.trim() || !itemPrecio) return;
     setItems([
       ...items,
       { id: Date.now(), tipo_item: itemTipo, descripcion: itemDesc, cantidad: Number(itemCant) || 1, precio_unitario: Number(itemPrecio) },
@@ -248,14 +242,14 @@ function NuevoDocumento({ clientes, autos, onCancel, onGuardado }) {
       .single();
 
     if (error || !doc) {
-      alert("Error al guardar: " + error?.message);
+            alert("Error al guardar: " + error?.message);
       setGuardando(false);
       return;
     }
 
     const itemsPayload = items.map((it) => ({
       documento_id: doc.id,
-            tipo_item: it.tipo_item,
+      tipo_item: it.tipo_item,
       descripcion: it.descripcion,
       cantidad: it.cantidad,
       precio_unitario: it.precio_unitario,
@@ -287,12 +281,12 @@ function NuevoDocumento({ clientes, autos, onCancel, onGuardado }) {
               fontSize: 14,
               textTransform: "capitalize",
               background: tipo === t ? COLORS.accentDim : "transparent",
-              color: tipo === t ? COLORS.accent : COLORS.textMuted,
+                            color: tipo === t ? COLORS.accent : COLORS.textMuted,
               border: `1px solid ${tipo === t ? COLORS.accent : COLORS.border}`,
               ...HEAD,
             }}
           >
-           {t}
+            {t}
           </button>
         ))}
       </div>
@@ -326,8 +320,7 @@ function NuevoDocumento({ clientes, autos, onCancel, onGuardado }) {
         <div style={{ fontSize: 14, color: COLORS.text, marginBottom: 12, ...HEAD }}>Ítems del {tipo}</div>
 
         {items.length > 0 && (
-          <div style={{ display: "flex", flexDirection: "column", g
-                      ap: 8, marginBottom: 12 }}>
+          <div style={{ display: "flex", flexDirection: "column", gap: 8, marginBottom: 12 }}>
             {items.map((it) => (
               <div key={it.id} style={{ display: "flex", justifyContent: "space-between", padding: "8px 12px", borderRadius: 6, background: COLORS.panelAlt, fontSize: 14 }}>
                 <div>
@@ -346,11 +339,9 @@ function NuevoDocumento({ clientes, autos, onCancel, onGuardado }) {
             ))}
           </div>
         )}
-
         <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
           <select value={itemTipo} onChange={(e) => setItemTipo(e.target.value)} style={inputStyle}>
-            <option value="mano_obra">Mano de obra</option
->
+            <option value="mano_obra">Mano de obra</option>
             <option value="repuesto">Repuesto</option>
           </select>
           <input value={itemDesc} onChange={(e) => setItemDesc(e.target.value)} placeholder="Descripción" style={{ ...inputStyle, flex: 1, minWidth: 130 }} />
@@ -370,8 +361,7 @@ function NuevoDocumento({ clientes, autos, onCancel, onGuardado }) {
       <button
         onClick={guardar}
         disabled={guardando}
-        style={{ width: "100%", padding: "10px 16px", borderRadius: 6, background
-              : COLORS.accent, color: "#1A1204", border: "none", fontSize: 14, ...HEAD }}
+        style={{ width: "100%", padding: "10px 16px", borderRadius: 6, background: COLORS.accent, color: "#1A1204", border: "none", fontSize: 14, ...HEAD }}
       >
         {guardando ? "Guardando..." : `Guardar ${tipo}`}
       </button>
@@ -402,7 +392,7 @@ function DocumentoPapel({ doc, onClose, onCambio }) {
   };
 
   const editarPago = async (id, monto) => {
-    const { error } = await supabase.from("pagos").update({ monto: Math.max(0, Number(monto) || 0) }).eq("id", id);
+        const { error } = await supabase.from("pagos").update({ monto: Math.max(0, Number(monto) || 0) }).eq("id", id);
     if (!error) onCambio();
   };
 
@@ -411,8 +401,7 @@ function DocumentoPapel({ doc, onClose, onCambio }) {
     if (!error) onCambio();
   };
 
-  const convert
-  irAFactura = async () => {
+  const convertirAFactura = async () => {
     setConvirtiendo(true);
     const { error } = await supabase.from("documentos").update({ tipo: "factura", estado: "pendiente" }).eq("id", doc.id);
     setConvirtiendo(false);
@@ -432,8 +421,7 @@ function DocumentoPapel({ doc, onClose, onCambio }) {
 
         <div style={{ padding: "16px 20px" }}>
           <div style={{ fontSize: 18, color: "#2C2C2A", marginBottom: 4, ...HEAD }}>Taller Camejo</div>
-          <div style={{ fontSi
-              ze: 12, color: "#5F5E5A", marginBottom: 16, ...MONO }}>{fmtFecha(doc.fecha)}</div>
+          <div style={{ fontSize: 12, color: "#5F5E5A", marginBottom: 16, ...MONO }}>{fmtFecha(doc.fecha)}</div>
 
           <div style={{ fontSize: 14, color: "#2C2C2A", marginBottom: 16 }}>
             <div>
@@ -460,8 +448,7 @@ function DocumentoPapel({ doc, onClose, onCambio }) {
             ))}
           </div>
 
-          <div style={{ display: "flex", justifyContent: "space-between", fontSize: 16, padding
-              : "8px 0", marginBottom: 4, color: "#2C2C2A", ...HEAD }}>
+          <div style={{ display: "flex", justifyContent: "space-between", fontSize: 16, padding: "8px 0", marginBottom: 4, color: "#2C2C2A", ...HEAD }}>
             <span>Total</span>
             <span style={{ ...MONO }}>{fmt(total)}</span>
           </div>
@@ -483,8 +470,7 @@ function DocumentoPapel({ doc, onClose, onCambio }) {
                         onBlur={(e) => editarPago(p.id, e.target.value)}
                         type="number"
                         inputMode="decimal"
-                        style={{ flex: 1, padding: "6px 8px", borderRadius: 6, fontSize: 14, background: "#F
-                          4F1EA", border: "1px solid #D8D3C4", color: "#2C2C2A" }}
+                        style={{ flex: 1, padding: "6px 8px", borderRadius: 6, fontSize: 14, background: "#F4F1EA", border: "1px solid #D8D3C4", color: "#2C2C2A" }}
                       />
                       <button className="no-print" onClick={() => eliminarPago(p.id)} style={{ background: "transparent", border: "none", color: COLORS.expense }}>
                         <Trash2 size={14} />
@@ -511,8 +497,7 @@ function DocumentoPapel({ doc, onClose, onCambio }) {
                   onChange={(e) => setNuevoMonto(e.target.value)}
                   type="number"
                   inputMode="decimal"
-                  placeh
-older="Nuevo pago"
+                  placeholder="Nuevo pago"
                   style={{ flex: 1, padding: "8px 10px", borderRadius: 6, fontSize: 14, background: "#F4F1EA", border: "1px solid #D8D3C4", color: "#2C2C2A" }}
                 />
                 <button onClick={agregarPago} style={{ padding: "8px 12px", borderRadius: 6, background: "#2C2C2A", color: "#F4F1EA", border: "none" }}>
@@ -525,7 +510,6 @@ older="Nuevo pago"
               Los pagos solo se registran sobre facturas. Convertí este presupuesto a factura para empezar a recibir pagos.
             </div>
           )}
-
           <div className="no-print" style={{ display: "flex", gap: 8, marginTop: 16 }}>
             <button
               onClick={() => window.print()}
@@ -535,7 +519,7 @@ older="Nuevo pago"
             </button>
             {doc.tipo === "presupuesto" && (
               <button
-                            onClick={convertirAFactura}
+                onClick={convertirAFactura}
                 disabled={convirtiendo}
                 style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 6, padding: "10px 16px", borderRadius: 6, background: COLORS.accent, color: "#1A1204", border: "none", fontSize: 14, ...HEAD }}
               >
