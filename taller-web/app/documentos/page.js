@@ -13,6 +13,12 @@ function montoPagado(doc) {
   return (doc.pagos || []).reduce((a, p) => a + Number(p.monto), 0);
 }
 
+function fmtFecha(f) {
+  if (!f) return "";
+  const [y, m, d] = f.split("-");
+  return `${d}/${m}/${y}`;
+}
+
 function estadoPago(doc) {
   const total = totalDoc(doc);
   const pagado = montoPagado(doc);
@@ -78,7 +84,7 @@ export default function DocumentosPage() {
   };
 
   const refrescarYReabrir = async (id) => {
-    await cargar();
+        await cargar();
   };
 
   const deudores = documentos.filter((d) => d.tipo === "factura" && estadoPago(d) !== "pagado");
@@ -120,7 +126,7 @@ export default function DocumentosPage() {
             onClick={() => setFiltro(f.id)}
             style={{
               padding: "6px 12px",
-              borderRadius: 6,
+                            borderRadius: 6,
               fontSize: 12,
               background: filtro === f.id ? COLORS.accentDim : "transparent",
               color: filtro === f.id ? COLORS.accent : COLORS.textMuted,
@@ -164,7 +170,7 @@ export default function DocumentosPage() {
                     {doc.cliente_nombre} <span style={{ color: COLORS.textMuted }}>· {doc.auto_label}</span>
                   </div>
                   <div style={{ fontSize: 11, color: COLORS.textMuted, ...MONO }}>
-                    {doc.fecha} · {doc.tipo}
+                    {fmtFecha(doc.fecha)} · {doc.tipo}
                   </div>
                 </div>
               </div>
@@ -214,7 +220,7 @@ function NuevoDocumento({ clientes, autos, onCancel, onGuardado }) {
   };
 
   const removeItem = (id) => setItems(items.filter((i) => i.id !== id));
-  const total = items.reduce((a, it) => a + it.cantidad * it.precio_unitario, 0);
+    const total = items.reduce((a, it) => a + it.cantidad * it.precio_unitario, 0);
 
   const guardar = async () => {
     if (!clienteId || items.length === 0 || guardando) return;
@@ -261,7 +267,7 @@ function NuevoDocumento({ clientes, autos, onCancel, onGuardado }) {
 
   return (
     <div>
-      <button onClick={onCancel} style={{ display: "flex", alignItems: "center", gap: 6, background: "transparent", border: "none", color: COLORS.textMuted, fontSize: 14, marginBottom: 16, padding: 0 }}>
+          <button onClick={onCancel} style={{ display: "flex", alignItems: "center", gap: 6, background: "transparent", border: "none", color: COLORS.textMuted, fontSize: 14, marginBottom: 16, padding: 0 }}>
         <ArrowLeft size={15} /> Volver
       </button>
 
@@ -378,7 +384,7 @@ function DocumentoPapel({ doc, onClose, onCambio }) {
   const agregarPago = async () => {
     const val = Number(nuevoMonto);
     if (!val || val <= 0) return;
-    const { error } = await supabase.from("pagos").insert({ documento_id: doc.id, fecha: nuevaFecha, monto: val });
+        const { error } = await supabase.from("pagos").insert({ documento_id: doc.id, fecha: nuevaFecha, monto: val });
     if (!error) {
       setNuevoMonto("");
       onCambio();
@@ -407,8 +413,8 @@ function DocumentoPapel({ doc, onClose, onCambio }) {
 
   return (
     <div style={{ position: "fixed", inset: 0, zIndex: 10, display: "flex", alignItems: "flex-start", justifyContent: "center", padding: 12, overflowY: "auto", background: "rgba(0,0,0,0.6)" }}>
-      <div style={{ width: "100%", maxWidth: 480, borderRadius: 8, overflow: "hidden", background: "#F4F1EA" }}>
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "12px 20px", borderBottom: "1px solid #D8D3C4" }}>
+      <div className="print-area" style={{ width: "100%", maxWidth: 480, borderRadius: 8, overflow: "hidden", background: "#F4F1EA" }}>
+        <div className="no-print" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "12px 20px", borderBottom: "1px solid #D8D3C4" }}>
           <div style={{ fontSize: 14, color: "#2C2C2A", ...HEAD }}>{doc.tipo === "presupuesto" ? "Presupuesto" : "Factura"}</div>
           <button onClick={onClose} style={{ background: "transparent", border: "none", color: "#5F5E5A", fontSize: 14 }}>
             Cerrar
@@ -416,8 +422,8 @@ function DocumentoPapel({ doc, onClose, onCambio }) {
         </div>
 
         <div style={{ padding: "16px 20px" }}>
-          <div style={{ fontSize: 18, color: "#2C2C2A", marginBottom: 4, ...HEAD }}>Taller Central</div>
-          <div style={{ fontSize: 12, color: "#5F5E5A", marginBottom: 16, ...MONO }}>{doc.fecha}</div>
+          <div style={{ fontSize: 18, color: "#2C2C2A", marginBottom: 4, ...HEAD }}>Taller Camejo</div>
+          <div style={{ fontSize: 12, color: "#5F5E5A", marginBottom: 16, ...MONO }}>{fmtFecha(doc.fecha)}</div>
 
           <div style={{ fontSize: 14, color: "#2C2C2A", marginBottom: 16 }}>
             <div>
@@ -432,7 +438,7 @@ function DocumentoPapel({ doc, onClose, onCambio }) {
 
           <div style={{ borderTop: "1px solid #D8D3C4", borderBottom: "1px solid #D8D3C4", padding: "8px 0", marginBottom: 8 }}>
             {(doc.documento_items || []).map((it) => (
-              <div key={it.id} style={{ display: "flex", justifyContent: "space-between", padding: "6px 0", fontSize: 14, color: "#2C2C2A" }}>
+                            <div key={it.id} style={{ display: "flex", justifyContent: "space-between", padding: "6px 0", fontSize: 14, color: "#2C2C2A" }}>
                 <div>
                   <div>{it.descripcion}</div>
                   <div style={{ fontSize: 12, color: "#8B8A80" }}>
@@ -459,8 +465,8 @@ function DocumentoPapel({ doc, onClose, onCambio }) {
               {pagos.length > 0 && (
                 <div style={{ display: "flex", flexDirection: "column", gap: 6, marginBottom: 8 }}>
                   {pagos.map((p) => (
-                    <div key={p.id} style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                      <span style={{ fontSize: 11, width: 90, flexShrink: 0, color: "#5F5E5A", ...MONO }}>{p.fecha}</span>
+                                      <div key={p.id} style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                      <span style={{ fontSize: 11, width: 90, flexShrink: 0, color: "#5F5E5A", ...MONO }}>{fmtFecha(p.fecha)}</span>
                       <input
                         defaultValue={p.monto}
                         onBlur={(e) => editarPago(p.id, e.target.value)}
@@ -507,7 +513,7 @@ function DocumentoPapel({ doc, onClose, onCambio }) {
             </div>
           )}
 
-          <div style={{ display: "flex", gap: 8, marginTop: 16 }}>
+          <div className="no-print" style={{ display: "flex", gap: 8, marginTop: 16 }}>
             <button
               onClick={() => window.print()}
               style={{ flex: 1, display: "flex", alignItems: "center", justifyContent: "center", gap: 6, padding: "10px 16px", borderRadius: 6, background: "#2C2C2A", color: "#F4F1EA", border: "none", fontSize: 14, ...HEAD }}
