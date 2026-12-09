@@ -68,4 +68,11 @@ a {
   .no-print {
     display: none !important;
   }
+  .print-area input {
+    border: none !important;
+    background: transparent !important;
+    padding: 0 !important;
+    -webkit-appearance: none;
+    appearance: none;
+  }
 }
