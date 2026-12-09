@@ -120,8 +120,7 @@ export default function DocumentosPage() {
 
       <div style={{ display: "flex", gap: 8, marginBottom: 12 }}>
         {[
-          { id: "tod
-            os", label: "Todos" },
+          { id: "todos", label: "Todos" },
           { id: "deudores", label: `Deudores (${deudores.length})` },
         ].map((f) => (
           <button
