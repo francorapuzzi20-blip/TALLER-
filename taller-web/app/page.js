@@ -1,9 +1,9 @@
 "use client";
 import { useEffect, useState } from "react";
 import { Plus, FileText, Trash2, Printer, ArrowLeft, ArrowRightLeft, Check } from "lucide-react";
-import { supabase } from "../../lib/supabaseClient";
-import { COLORS, HEAD, MONO, fmt } from "../../lib/theme";
-import Shell from "../../components/Shell";
+import { supabase } from "../lib/supabaseClient";
+import { COLORS, HEAD, MONO, fmt } from "../lib/theme";
+import Shell from "../components/Shell";
 
 function totalDoc(doc) {
   return (doc.documento_items || []).reduce((a, it) => a + Number(it.cantidad) * Number(it.precio_unitario), 0);
