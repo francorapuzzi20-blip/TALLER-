@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import { Plus, FileText, Trash2, Printer, ArrowLeft, ArrowRightLeft, Check } from "lucide-react";
 import { supabase } from "../../lib/supabaseClient";
 import { COLORS, HEAD, MONO, fmt } from "../../lib/theme";
@@ -182,13 +183,15 @@ export default function DocumentosPage() {
         </div>
       )}
 
-      {docAbierto && (
-        <DocumentoPapel
-          doc={documentos.find((d) => d.id === docAbierto.id) || docAbierto}
-          onClose={() => setDocAbierto(null)}
-          onCambio={refrescarYReabrir}
-        />
-      )}
+            {docAbierto &&
+        createPortal(
+          <DocumentoPapel
+            doc={documentos.find((d) => d.id === docAbierto.id) || docAbierto}
+            onClose={() => setDocAbierto(null)}
+            onCambio={refrescarYReabrir}
+          />,
+          document.body
+        )}
     </Shell>
   );
 }
@@ -410,7 +413,7 @@ function DocumentoPapel({ doc, onClose, onCambio }) {
   };
 
   return (
-    <div style={{ position: "fixed", inset: 0, zIndex: 10, display: "flex", alignItems: "flex-start", justifyContent: "center", padding: 12, overflowY: "auto", background: "rgba(0,0,0,0.6)" }}>
+    <div className="print-portal" style={{ position: "fixed", inset: 0, zIndex: 10, display: "flex", alignItems: "flex-start", justifyContent: "center", padding: 12, overflowY: "auto", background: "rgba(0,0,0,0.6)" }}>
       <div className="print-area" style={{ width: "100%", maxWidth: 480, borderRadius: 8, overflow: "hidden", background: "#F4F1EA" }}>
         <div className="no-print" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "12px 20px", borderBottom: "1px solid #D8D3C4" }}>
           <div style={{ fontSize: 14, color: "#2C2C2A", ...HEAD }}>{doc.tipo === "presupuesto" ? "Presupuesto" : "Factura"}</div>
