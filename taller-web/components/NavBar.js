@@ -86,7 +86,7 @@ export default function NavBar() {
             height: 28,
             borderRadius: 6,
             background: COLORS.accentDim,
-            display: "flex",
+                        display: "flex",
             alignItems: "center",
             justifyContent: "center",
             flexShrink: 0,
