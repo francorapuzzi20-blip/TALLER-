@@ -136,7 +136,7 @@ export default function AutosPage() {
             >
               <div>
                 <div style={{ fontSize: 14, color: COLORS.text }}>
-                  {a.marca} {a.modelo} <span style={{ color: COLORS.textMuted }}>· {a.anio}</span>
+                  {a.marca} {a.modelo} {a.anio ? <span style={{ color: COLORS.textMuted }}>· {a.anio}</span> : null}
                 </div>
                 <div style={{ fontSize: 12, color: COLORS.textMuted }}>{a.clientes?.nombre || "Sin dueño asignado"}</div>
               </div>
