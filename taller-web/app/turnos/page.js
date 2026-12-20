@@ -141,7 +141,10 @@ export default function TurnosPage() {
   };
 
   const marcarLlegada = async (t, llego) => {
-    const { error } = await supabase.from("turnos").update({ llegado: llego }).eq("id", t.id);
+    // Si llega antes del día del turno, la visita queda registrada con la fecha real (hoy).
+    const cambios = { llegado: llego };
+    if (llego && t.fecha > hoy) cambios.fecha = hoy;
+    const { error } = await supabase.from("turnos").update(cambios).eq("id", t.id);
     if (error) {
       alert("Error al actualizar: " + error.message);
       return;
