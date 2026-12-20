@@ -2,7 +2,7 @@
 import { useEffect, useState } from "react";
 import { Plus, Clock, Phone, Trash2, Pencil, Check, X, MessageCircle, Car, UserPlus } from "lucide-react";
 import { supabase } from "../../lib/supabaseClient";
-import { COLORS, HEAD, MONO, hoyLocal } from "../../lib/theme";
+import { COLORS, HEAD, MONO, hoyLocal, nombreAuto } from "../../lib/theme";
 import Shell from "../../components/Shell";
 
 const DIAS = ["Domingo", "Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado"];
@@ -116,7 +116,7 @@ export default function TurnosPage() {
       cliente_nombre: cliente.nombre || "",
       telefono,
       auto_id: autoId || null,
-      auto_label: auto ? `${auto.marca} ${auto.modelo} · ${auto.placa}` : "",
+      auto_label: auto ? `${nombreAuto(auto)} · ${auto.placa}` : "",
       servicio,
     });
 
@@ -244,7 +244,7 @@ export default function TurnosPage() {
             <option value="">Auto (opcional)</option>
             {autosDelCliente.map((a) => (
               <option key={a.id} value={a.id}>
-                {a.marca} {a.modelo} · {a.placa}
+                {nombreAuto(a)} · {a.placa}
               </option>
             ))}
           </select>

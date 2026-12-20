@@ -34,3 +34,6 @@ export const ESTADOS_AUTO = [
   { value: "Entregado", color: "#8B98A1", bg: "transparent" },
 ];
 export const estadoAuto = (v) => ESTADOS_AUTO.find((e) => e.value === v) || ESTADOS_AUTO[2];
+
+// Nombre del auto para mostrar ("Chevrolet Onix"). Antes había marca y modelo separados; ahora se usa un solo campo.
+export const nombreAuto = (a) => `${a?.marca || ""} ${a?.modelo || ""}`.trim() || "Auto";

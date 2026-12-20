@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Wrench, Hourglass, Wallet, TrendingUp, TrendingDown, CalendarClock, Phone, ChevronRight } from "lucide-react";
 import { supabase } from "../lib/supabaseClient";
-import { COLORS, HEAD, MONO, fmt, hoyLocal } from "../lib/theme";
+import { COLORS, HEAD, MONO, fmt, hoyLocal, nombreAuto } from "../lib/theme";
 import Shell from "../components/Shell";
 
 const card = { background: COLORS.panel, border: `1px solid ${COLORS.border}`, borderRadius: 12, boxShadow: "0 2px 10px rgba(0,0,0,0.2)" };
@@ -54,7 +54,7 @@ function ListaAutos({ titulo, autos, color, vacio }) {
             <div key={a.id} style={{ padding: "10px 14px", borderTop: i ? `1px solid ${COLORS.border}` : "none" }}>
               <div style={{ display: "flex", justifyContent: "space-between", gap: 8, fontSize: 14, color: COLORS.text }}>
                 <span>
-                  {a.marca} {a.modelo}
+                  {nombreAuto(a)}
                 </span>
                 <span style={{ color, fontSize: 12, ...MONO }}>{a.placa}</span>
               </div>

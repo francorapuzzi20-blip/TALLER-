@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { Plus, FileText, Trash2, Printer, ArrowLeft, ArrowRightLeft, Check } from "lucide-react";
 import { supabase } from "../../lib/supabaseClient";
-import { COLORS, HEAD, MONO, fmt, hoyLocal } from "../../lib/theme";
+import { COLORS, HEAD, MONO, fmt, hoyLocal, nombreAuto } from "../../lib/theme";
 import Shell from "../../components/Shell";
 
 function totalDoc(doc) {
@@ -237,7 +237,7 @@ function NuevoDocumento({ clientes, autos, onCancel, onGuardado }) {
         cliente_id: clienteId,
         auto_id: autoId || null,
         cliente_nombre: cliente?.nombre || "",
-        auto_label: auto ? `${auto.marca} ${auto.modelo} · ${auto.placa}` : "",
+        auto_label: auto ? `${nombreAuto(auto)} · ${auto.placa}` : "",
         fecha: hoyLocal(),
         estado: "pendiente",
       })
@@ -313,7 +313,7 @@ function NuevoDocumento({ clientes, autos, onCancel, onGuardado }) {
           <option value="">Seleccionar auto</option>
           {autosDelCliente.map((a) => (
             <option key={a.id} value={a.id}>
-              {a.marca} {a.modelo} — {a.placa}
+              {nombreAuto(a)} — {a.placa}
             </option>
           ))}
         </select>

@@ -2,7 +2,7 @@
 import { useEffect, useState } from "react";
 import { Plus, Phone, Search, ChevronRight, ArrowLeft, Car, FileText, CalendarClock } from "lucide-react";
 import { supabase } from "../../lib/supabaseClient";
-import { COLORS, HEAD, MONO, fmt, hoyLocal } from "../../lib/theme";
+import { COLORS, HEAD, MONO, fmt, hoyLocal, nombreAuto } from "../../lib/theme";
 import Shell from "../../components/Shell";
 
 export default function ClientesPage() {
@@ -18,7 +18,7 @@ export default function ClientesPage() {
     setCargando(true);
     const { data, error } = await supabase.from("clientes").select("*").order("created_at", { ascending: false });
     if (!error) setClientes(data || []);
-    const { data: autosData } = await supabase.from("autos").select("cliente_id, placa, marca, modelo");
+    const { data: autosData } = await supabase.from("autos").select("cliente_id, placa, marca, modelo, chasis");
     setAutosTodos(autosData || []);
     setCargando(false);
   };
@@ -61,7 +61,7 @@ export default function ClientesPage() {
         const dq = soloDigitos(q);
         if (dq.length >= 3 && soloDigitos(c.telefono).includes(dq)) return true;
         const pq = sinEspacios(q);
-        return autosC.some((a) => sinEspacios(a.placa).includes(pq) || norm(`${a.marca} ${a.modelo}`).includes(norm(q)));
+        return autosC.some((a) => sinEspacios(a.placa).includes(pq) || norm(nombreAuto(a)).includes(norm(q)) || (pq.length >= 4 && sinEspacios(a.chasis).includes(pq)));
       });
   const patentesDe = (c) => autosTodos.filter((a) => a.cliente_id === c.id && a.placa).map((a) => a.placa);
 
@@ -314,7 +314,7 @@ function FichaCliente({ cliente, onVolver }) {
                 {autos.map((a, i) => (
                   <div key={a.id} style={{ display: "flex", justifyContent: "space-between", padding: "10px 16px", borderTop: i ? `1px solid ${COLORS.border}` : "none", fontSize: 14, color: COLORS.text }}>
                     <span>
-                      {a.marca} {a.modelo} <span style={{ color: COLORS.textMuted, ...MONO }}>· {a.placa}</span>
+                      {nombreAuto(a)} <span style={{ color: COLORS.textMuted, ...MONO }}>· {a.placa}</span>{a.anio ? <span style={{ color: COLORS.textMuted }}> · {a.anio}</span> : null}{a.km != null ? <span style={{ color: COLORS.textMuted }}> · {Number(a.km).toLocaleString("es-AR")} km</span> : null}{a.chasis ? <span style={{ color: COLORS.textMuted, ...MONO }}> · Chasis {a.chasis}</span> : null}
                     </span>
                     {a.estado && <span style={{ fontSize: 12, color: a.estado === "En taller" ? COLORS.accent : COLORS.textMuted }}>{a.estado}</span>}
                   </div>

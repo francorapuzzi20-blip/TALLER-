@@ -1,28 +1,51 @@
 "use client";
 import { useEffect, useState } from "react";
-import { Plus } from "lucide-react";
+import { Plus, Pencil, Check, X } from "lucide-react";
 import { supabase } from "../../lib/supabaseClient";
-import { COLORS, HEAD, MONO, ESTADOS_AUTO, estadoAuto } from "../../lib/theme";
+import { COLORS, HEAD, MONO, ESTADOS_AUTO, estadoAuto, nombreAuto } from "../../lib/theme";
 import Shell from "../../components/Shell";
+
+const VACIO = { placa: "", modelo: "", anio: "", km: "", chasis: "" };
+
+// Convierte lo que se escribe en el formulario en los datos que se guardan.
+function datosAuto(f) {
+  const num = (v) => {
+    const n = String(v || "").replace(/\D/g, "");
+    return n ? Number(n) : null;
+  };
+  return {
+    placa: f.placa.trim().toUpperCase(),
+    marca: "",
+    modelo: f.modelo.trim(),
+    anio: num(f.anio),
+    km: num(f.km),
+    chasis: f.chasis.trim().toUpperCase() || null,
+  };
+}
+
+function Campo({ label, children }) {
+  return (
+    <label style={{ display: "flex", flexDirection: "column", gap: 4, fontSize: 12, color: COLORS.textMuted }}>
+      {label}
+      {children}
+    </label>
+  );
+}
 
 export default function AutosPage() {
   const [autos, setAutos] = useState([]);
   const [clientes, setClientes] = useState([]);
-  const [placa, setPlaca] = useState("");
-  const [marca, setMarca] = useState("");
-  const [modelo, setModelo] = useState("");
-  const [anio, setAnio] = useState("");
+  const [form, setForm] = useState(VACIO);
   const [clienteId, setClienteId] = useState("");
   const [estadoNuevo, setEstadoNuevo] = useState("En taller");
   const [filtro, setFiltro] = useState("Todos");
   const [cargando, setCargando] = useState(true);
+  const [editandoId, setEditandoId] = useState(null);
+  const [edit, setEdit] = useState(VACIO);
 
   const cargar = async () => {
     setCargando(true);
-    const { data: autosData } = await supabase
-      .from("autos")
-      .select("*, clientes(nombre)")
-      .order("created_at", { ascending: false });
+    const { data: autosData } = await supabase.from("autos").select("*, clientes(nombre)").order("created_at", { ascending: false });
     const { data: clientesData } = await supabase.from("clientes").select("id, nombre").order("nombre");
     setAutos(autosData || []);
     setClientes(clientesData || []);
@@ -36,20 +59,17 @@ export default function AutosPage() {
   }, []);
 
   const agregar = async () => {
-    if (!placa.trim()) return;
+    if (!form.placa.trim()) {
+      alert("Poné al menos la placa del auto.");
+      return;
+    }
     const { error } = await supabase.from("autos").insert({
-      placa,
-      marca,
-      modelo,
-      anio: anio ? Number(anio) : null,
+      ...datosAuto(form),
       cliente_id: clienteId || null,
       estado: estadoNuevo,
     });
     if (!error) {
-      setPlaca("");
-      setMarca("");
-      setModelo("");
-      setAnio("");
+      setForm(VACIO);
       setEstadoNuevo("En taller");
       cargar();
     } else {
@@ -65,43 +85,96 @@ export default function AutosPage() {
     else alert("Error al actualizar: " + error.message);
   };
 
+  const empezarEdicion = (a) => {
+    setEditandoId(a.id);
+    setEdit({
+      placa: a.placa || "",
+      modelo: nombreAuto(a) === "Auto" ? "" : nombreAuto(a),
+      anio: a.anio ? String(a.anio) : "",
+      km: a.km != null ? String(a.km) : "",
+      chasis: a.chasis || "",
+    });
+  };
+
+  const guardarEdicion = async (id) => {
+    if (!edit.placa.trim()) return;
+    const { error } = await supabase.from("autos").update(datosAuto(edit)).eq("id", id);
+    if (!error) {
+      setEditandoId(null);
+      cargar();
+    } else alert("Error al guardar: " + error.message);
+  };
+
   const inputStyle = {
-    background: COLORS.panel,
+    background: COLORS.panelAlt,
     border: `1px solid ${COLORS.border}`,
     color: COLORS.text,
     borderRadius: 6,
-    padding: "8px 12px",
+    padding: "8px 10px",
     fontSize: 14,
     outline: "none",
+    width: "100%",
+    boxSizing: "border-box",
   };
+
+  const grilla = { display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(140px, 1fr))", gap: 10 };
+
+  const camposAuto = (f, setF) => (
+    <>
+      <Campo label="Placa *">
+        <input value={f.placa} onChange={(e) => setF({ ...f, placa: e.target.value })} placeholder="AB 123 CD" style={inputStyle} />
+      </Campo>
+      <Campo label="Modelo">
+        <input value={f.modelo} onChange={(e) => setF({ ...f, modelo: e.target.value })} placeholder="Chevrolet Onix" style={inputStyle} />
+      </Campo>
+      <Campo label="Año">
+        <input value={f.anio} onChange={(e) => setF({ ...f, anio: e.target.value })} placeholder="2018" inputMode="numeric" style={inputStyle} />
+      </Campo>
+      <Campo label="Kilómetros">
+        <input value={f.km} onChange={(e) => setF({ ...f, km: e.target.value })} placeholder="85000" inputMode="numeric" style={inputStyle} />
+      </Campo>
+      <Campo label="N° de chasis">
+        <input value={f.chasis} onChange={(e) => setF({ ...f, chasis: e.target.value })} placeholder="Opcional" style={inputStyle} />
+      </Campo>
+    </>
+  );
+
+  const visibles = autos.filter((a) => filtro === "Todos" || (a.estado || "Entregado") === filtro);
 
   return (
     <Shell title="Autos">
-      <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginBottom: 16 }}>
-        <select value={clienteId} onChange={(e) => setClienteId(e.target.value)} style={{ ...inputStyle, flex: 1, minWidth: 140 }}>
-          {clientes.map((c) => (
-            <option key={c.id} value={c.id}>
-              {c.nombre}
-            </option>
-          ))}
-        </select>
-        <input value={placa} onChange={(e) => setPlaca(e.target.value)} placeholder="Placa" style={{ ...inputStyle, width: 100 }} />
-        <input value={marca} onChange={(e) => setMarca(e.target.value)} placeholder="Marca" style={{ ...inputStyle, flex: 1, minWidth: 100 }} />
-        <input value={modelo} onChange={(e) => setModelo(e.target.value)} placeholder="Modelo" style={{ ...inputStyle, flex: 1, minWidth: 100 }} />
-        <input value={anio} onChange={(e) => setAnio(e.target.value)} placeholder="Año" type="number" style={{ ...inputStyle, width: 80 }} />
-        <select value={estadoNuevo} onChange={(e) => setEstadoNuevo(e.target.value)} style={{ ...inputStyle, width: 120 }}>
-          {ESTADOS_AUTO.map((e) => (
-            <option key={e.value} value={e.value}>
-              {e.value}
-            </option>
-          ))}
-        </select>
-        <button
-          onClick={agregar}
-          style={{ display: "flex", alignItems: "center", gap: 6, background: COLORS.accent, color: "#1A1204", border: "none", borderRadius: 6, padding: "8px 14px", fontSize: 14, ...HEAD }}
-        >
-          <Plus size={15} /> Agregar
-        </button>
+      <div style={{ fontSize: 13, color: COLORS.textMuted, marginBottom: 6, ...HEAD }}>Agregar auto</div>
+      <div style={{ background: COLORS.panel, border: `1px solid ${COLORS.border}`, borderRadius: 10, padding: 14, marginBottom: 20 }}>
+        <div style={grilla}>
+          <Campo label="Cliente">
+            <select value={clienteId} onChange={(e) => setClienteId(e.target.value)} style={inputStyle}>
+              {clientes.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.nombre}
+                </option>
+              ))}
+            </select>
+          </Campo>
+          {camposAuto(form, setForm)}
+          <Campo label="Estado">
+            <select value={estadoNuevo} onChange={(e) => setEstadoNuevo(e.target.value)} style={inputStyle}>
+              {ESTADOS_AUTO.map((e) => (
+                <option key={e.value} value={e.value}>
+                  {e.value}
+                </option>
+              ))}
+            </select>
+          </Campo>
+        </div>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: 12, gap: 8, flexWrap: "wrap" }}>
+          <span style={{ fontSize: 11, color: COLORS.textMuted }}>* Solo la placa es obligatoria. Lo demás es opcional.</span>
+          <button
+            onClick={agregar}
+            style={{ display: "flex", alignItems: "center", gap: 6, background: COLORS.accent, color: "#1A1204", border: "none", borderRadius: 6, padding: "9px 16px", fontSize: 14, cursor: "pointer", ...HEAD }}
+          >
+            <Plus size={15} /> Agregar auto
+          </button>
+        </div>
       </div>
 
       <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginBottom: 12 }}>
@@ -124,46 +197,69 @@ export default function AutosPage() {
         <div style={{ color: COLORS.textMuted, fontSize: 14 }}>Cargando...</div>
       ) : (
         <div style={{ borderRadius: 8, overflow: "hidden", border: `1px solid ${COLORS.border}` }}>
-          {autos.length === 0 && (
+          {visibles.length === 0 && (
             <div style={{ padding: 24, textAlign: "center", color: COLORS.textMuted, background: COLORS.panel, fontSize: 14 }}>
-              Todavía no hay autos registrados
+              {autos.length === 0 ? "Todavía no hay autos registrados" : "No hay autos con este estado"}
             </div>
           )}
-          {autos.filter((a) => filtro === "Todos" || (a.estado || "Entregado") === filtro).map((a) => (
-            <div
-              key={a.id}
-              style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "12px 16px", background: COLORS.panel, borderTop: `1px solid ${COLORS.border}` }}
-            >
-              <div>
-                <div style={{ fontSize: 14, color: COLORS.text }}>
-                  {a.marca} {a.modelo} {a.anio ? <span style={{ color: COLORS.textMuted }}>· {a.anio}</span> : null}
+          {visibles.map((a, i) => (
+            <div key={a.id} style={{ padding: "12px 16px", background: COLORS.panel, borderTop: i ? `1px solid ${COLORS.border}` : "none" }}>
+              {editandoId === a.id ? (
+                <div>
+                  <div style={grilla}>{camposAuto(edit, setEdit)}</div>
+                  <div style={{ display: "flex", gap: 8, marginTop: 10 }}>
+                    <button onClick={() => guardarEdicion(a.id)} style={{ display: "flex", alignItems: "center", gap: 4, fontSize: 13, padding: "7px 12px", borderRadius: 6, border: "none", background: COLORS.accent, color: "#1A1204", cursor: "pointer" }}>
+                      <Check size={14} /> Guardar
+                    </button>
+                    <button onClick={() => setEditandoId(null)} style={{ display: "flex", alignItems: "center", gap: 4, fontSize: 13, padding: "7px 12px", borderRadius: 6, border: `1px solid ${COLORS.border}`, background: "transparent", color: COLORS.textMuted, cursor: "pointer" }}>
+                      <X size={14} /> Cancelar
+                    </button>
+                  </div>
                 </div>
-                <div style={{ fontSize: 12, color: COLORS.textMuted }}>{a.clientes?.nombre || "Sin dueño asignado"}</div>
-              </div>
-              <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-                <div style={{ ...MONO, color: COLORS.accent, fontSize: 13, whiteSpace: "nowrap" }}>{a.placa}</div>
-                <select
-                  value={a.estado || "Entregado"}
-                  onChange={(e) => cambiarEstado(a, e.target.value)}
-                  style={{
-                    ...MONO,
-                    fontSize: 12,
-                    padding: "6px 8px",
-                    borderRadius: 6,
-                    cursor: "pointer",
-                    outline: "none",
-                    border: `1px solid ${estadoAuto(a.estado).color}`,
-                    background: estadoAuto(a.estado).bg === "transparent" ? COLORS.panel : estadoAuto(a.estado).bg,
-                    color: estadoAuto(a.estado).color,
-                  }}
-                >
-                  {ESTADOS_AUTO.map((e) => (
-                    <option key={e.value} value={e.value}>
-                      {e.value}
-                    </option>
-                  ))}
-                </select>
-              </div>
+              ) : (
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10 }}>
+                  <div style={{ minWidth: 0 }}>
+                    <div style={{ fontSize: 14, color: COLORS.text }}>
+                      {nombreAuto(a)} {a.anio ? <span style={{ color: COLORS.textMuted }}>· {a.anio}</span> : null}
+                    </div>
+                    <div style={{ fontSize: 12, color: COLORS.textMuted }}>{a.clientes?.nombre || "Sin dueño asignado"}</div>
+                    {(a.km != null || a.chasis) && (
+                      <div style={{ fontSize: 11, color: COLORS.textMuted, marginTop: 2, ...MONO }}>
+                        {a.km != null ? `${Number(a.km).toLocaleString("es-AR")} km` : ""}
+                        {a.km != null && a.chasis ? " · " : ""}
+                        {a.chasis ? `Chasis ${a.chasis}` : ""}
+                      </div>
+                    )}
+                  </div>
+                  <div style={{ display: "flex", alignItems: "center", gap: 8, flexShrink: 0 }}>
+                    <div style={{ ...MONO, color: COLORS.accent, fontSize: 13, whiteSpace: "nowrap" }}>{a.placa}</div>
+                    <select
+                      value={a.estado || "Entregado"}
+                      onChange={(e) => cambiarEstado(a, e.target.value)}
+                      style={{
+                        ...MONO,
+                        fontSize: 12,
+                        padding: "6px 8px",
+                        borderRadius: 6,
+                        cursor: "pointer",
+                        outline: "none",
+                        border: `1px solid ${estadoAuto(a.estado).color}`,
+                        background: estadoAuto(a.estado).bg === "transparent" ? COLORS.panel : estadoAuto(a.estado).bg,
+                        color: estadoAuto(a.estado).color,
+                      }}
+                    >
+                      {ESTADOS_AUTO.map((e) => (
+                        <option key={e.value} value={e.value}>
+                          {e.value}
+                        </option>
+                      ))}
+                    </select>
+                    <button onClick={() => empezarEdicion(a)} title="Editar" style={{ background: "transparent", border: "none", color: COLORS.textMuted, padding: 4, cursor: "pointer" }}>
+                      <Pencil size={15} />
+                    </button>
+                  </div>
+                </div>
+              )}
             </div>
           ))}
         </div>
