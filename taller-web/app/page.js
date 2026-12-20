@@ -1,90 +1,165 @@
 "use client";
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { Wrench, Hourglass, Wallet, TrendingUp, TrendingDown, CalendarClock, Phone, ChevronRight } from "lucide-react";
 import { supabase } from "../lib/supabaseClient";
 import { COLORS, HEAD, MONO, fmt, hoyLocal } from "../lib/theme";
 import Shell from "../components/Shell";
 
-function Kpi({ label, value, tone, href }) {
-  const content = (
+const card = { background: COLORS.panel, border: `1px solid ${COLORS.border}`, borderRadius: 12, boxShadow: "0 2px 10px rgba(0,0,0,0.2)" };
+
+function Numero({ icon: Icon, label, value, color, href }) {
+  const contenido = (
     <div
       style={{
-        background: COLORS.panel,
-        border: `1px solid ${COLORS.border}`,
-        borderRadius: 8,
-        padding: 16,
         flex: 1,
         minWidth: 150,
+        padding: "16px 18px",
+        borderRadius: 12,
         cursor: href ? "pointer" : "default",
+        background: `linear-gradient(135deg, ${color}22 0%, ${COLORS.panel} 70%)`,
+        border: `1px solid ${color}55`,
+        boxShadow: "0 2px 10px rgba(0,0,0,0.25)",
       }}
     >
-      <div style={{ fontSize: 12, color: COLORS.textMuted, marginBottom: 8, ...HEAD }}>{label}</div>
-      <div style={{ fontSize: 22, color: tone || COLORS.text, ...MONO }}>{value}</div>
+      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 10 }}>
+        <span style={{ fontSize: 13, color: COLORS.textMuted, ...HEAD }}>{label}</span>
+        <span style={{ display: "flex", alignItems: "center", justifyContent: "center", width: 30, height: 30, borderRadius: 8, background: `${color}26` }}>
+          <Icon size={16} color={color} />
+        </span>
+      </div>
+      <div style={{ fontSize: 28, fontWeight: 600, color, ...MONO }}>{value}</div>
     </div>
   );
-  return href ? <Link href={href}>{content}</Link> : content;
+  return href ? (
+    <Link href={href} style={{ flex: 1, minWidth: 150, display: "flex" }}>
+      {contenido}
+    </Link>
+  ) : (
+    contenido
+  );
+}
+
+function ListaAutos({ titulo, autos, color, vacio }) {
+  return (
+    <div style={{ flex: 1, minWidth: 260 }}>
+      <div style={{ fontSize: 14, color, marginBottom: 8, ...HEAD }}>
+        {titulo} ({autos.length})
+      </div>
+      <div style={{ ...card, overflow: "hidden" }}>
+        {autos.length === 0 ? (
+          <div style={{ padding: 14, fontSize: 13, color: COLORS.textMuted }}>{vacio}</div>
+        ) : (
+          autos.map((a, i) => (
+            <div key={a.id} style={{ padding: "10px 14px", borderTop: i ? `1px solid ${COLORS.border}` : "none" }}>
+              <div style={{ display: "flex", justifyContent: "space-between", gap: 8, fontSize: 14, color: COLORS.text }}>
+                <span>
+                  {a.marca} {a.modelo}
+                </span>
+                <span style={{ color, fontSize: 12, ...MONO }}>{a.placa}</span>
+              </div>
+              <div style={{ display: "flex", gap: 10, fontSize: 12, color: COLORS.textMuted }}>
+                <span>{a.clientes?.nombre || "Sin cliente"}</span>
+                {a.clientes?.telefono && (
+                  <span style={{ display: "flex", alignItems: "center", gap: 3 }}>
+                    <Phone size={11} /> {a.clientes.telefono}
+                  </span>
+                )}
+              </div>
+            </div>
+          ))
+        )}
+      </div>
+    </div>
+  );
 }
 
 export default function Dashboard() {
-  const [clientesCount, setClientesCount] = useState(0);
-  const [autosEnTaller, setAutosEnTaller] = useState(0);
-  const [autosTotal, setAutosTotal] = useState(0);
-  const [ingresos, setIngresos] = useState(0);
-  const [egresos, setEgresos] = useState(0);
-  const [ingresosHoy, setIngresosHoy] = useState(0);
-  const [egresosHoy, setEgresosHoy] = useState(0);
+  const [autos, setAutos] = useState([]);
+  const [movs, setMovs] = useState([]);
+  const [turnos, setTurnos] = useState([]);
   const [cargando, setCargando] = useState(true);
+  const hoy = hoyLocal();
 
   useEffect(() => {
     const cargar = async () => {
       setCargando(true);
-      const hoy = new Date();
-      const hoyStr = hoyLocal();
-      const mesActual = hoyStr.slice(0, 7);
-
-      const { count: cCount } = await supabase.from("clientes").select("*", { count: "exact", head: true });
-      const { count: aCount } = await supabase.from("autos").select("*", { count: "exact", head: true });
-      const { count: aTallerCount } = await supabase
-        .from("autos")
-        .select("*", { count: "exact", head: true })
-        .eq("estado", "En taller");
-
-      const { data: movs } = await supabase
-        .from("movimientos")
-        .select("tipo, monto, fecha")
-        .gte("fecha", `${mesActual}-01`)
-        .lte("fecha", `${mesActual}-31`);
-
-      const ing = (movs || []).filter((m) => m.tipo === "ingreso").reduce((a, b) => a + Number(b.monto), 0);
-      const egr = (movs || []).filter((m) => m.tipo === "egreso").reduce((a, b) => a + Number(b.monto), 0);
-      const ingHoy = (movs || []).filter((m) => m.tipo === "ingreso" && m.fecha === hoyStr).reduce((a, b) => a + Number(b.monto), 0);
-      const egrHoy = (movs || []).filter((m) => m.tipo === "egreso" && m.fecha === hoyStr).reduce((a, b) => a + Number(b.monto), 0);
-
-      setClientesCount(cCount || 0);
-      setAutosTotal(aCount || 0);
-      setAutosEnTaller(aTallerCount || 0);
-      setIngresos(ing);
-      setEgresos(egr);
-      setIngresosHoy(ingHoy);
-      setEgresosHoy(egrHoy);
+      const [a, m, t] = await Promise.all([
+        supabase.from("autos").select("*, clientes(nombre, telefono)").in("estado", ["En taller", "En espera"]).order("created_at", { ascending: false }),
+        supabase.from("movimientos").select("*").eq("fecha", hoy),
+        supabase.from("turnos").select("*").eq("fecha", hoy).order("hora"),
+      ]);
+      setAutos(a.data || []);
+      setMovs(m.data || []);
+      setTurnos(t.data || []);
       setCargando(false);
     };
     cargar();
-  }, []);
+  }, [hoy]);
+
+  const enTaller = autos.filter((a) => a.estado === "En taller");
+  const enEspera = autos.filter((a) => a.estado === "En espera");
+  const ingresos = movs.filter((m) => m.tipo === "ingreso").reduce((s, m) => s + Number(m.monto), 0);
+  const egresos = movs.filter((m) => m.tipo === "egreso").reduce((s, m) => s + Number(m.monto), 0);
+  const balance = ingresos - egresos;
+  const [y, mo, d] = hoy.split("-").map(Number);
+  const fechaLarga = new Date(y, mo - 1, d).toLocaleDateString("es-AR", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+  const h = new Date().getHours();
+  const saludo = h < 12 ? "Buen día" : h < 20 ? "Buenas tardes" : "Buenas noches";
 
   return (
     <Shell title="Panel general">
       {cargando ? (
         <div style={{ color: COLORS.textMuted, fontSize: 14 }}>Cargando datos...</div>
       ) : (
-        <div className="flex" style={{ flexWrap: "wrap", gap: 12 }}>
-          <Kpi label="Clientes" value={clientesCount} />
-          <Kpi label="Autos en taller" value={autosEnTaller} tone={COLORS.accent} href="/autos" />
-          <Kpi label="Ingresos (mes)" value={fmt(ingresos)} tone={COLORS.income} />
-          <Kpi label="Egresos (mes)" value={fmt(egresos)} tone={COLORS.expense} />
-          <Kpi label="Ingresos (hoy)" value={fmt(ingresosHoy)} tone={COLORS.income} />
-          <Kpi label="Egresos (hoy)" value={fmt(egresosHoy)} tone={COLORS.expense} />
-        </div>
+        <>
+          <div style={{ marginBottom: 20 }}>
+            <div style={{ fontSize: 22, color: COLORS.text, ...HEAD }}>{saludo}</div>
+            <div style={{ fontSize: 13, color: COLORS.textMuted, textTransform: "capitalize" }}>{fechaLarga}</div>
+          </div>
+
+          <div style={{ fontSize: 12, letterSpacing: 1, color: COLORS.textMuted, marginBottom: 8, textTransform: "uppercase", ...HEAD }}>Autos</div>
+
+          <div style={{ display: "flex", flexWrap: "wrap", gap: 12, marginBottom: 12 }}>
+            <Numero icon={Wrench} label="Autos en taller" value={enTaller.length} color={COLORS.accent} href="/autos" />
+            <Numero icon={Hourglass} label="Autos en espera" value={enEspera.length} color={COLORS.steel} href="/autos" />
+          </div>
+
+          <div style={{ fontSize: 12, letterSpacing: 1, color: COLORS.textMuted, margin: "12px 0 8px", textTransform: "uppercase", ...HEAD }}>Plata de hoy</div>
+          <div style={{ display: "flex", flexWrap: "wrap", gap: 12, marginBottom: 24 }}>
+            <Numero icon={TrendingUp} label="Ingresó hoy" value={fmt(ingresos)} color={COLORS.income} href="/movimientos" />
+            <Numero icon={TrendingDown} label="Gastado hoy" value={fmt(egresos)} color={COLORS.expense} href="/movimientos" />
+            <Numero icon={Wallet} label="Balance del día" value={fmt(balance)} color={balance >= 0 ? COLORS.income : COLORS.expense} />
+          </div>
+
+          <div style={{ display: "flex", flexWrap: "wrap", gap: 16, marginBottom: 24 }}>
+            <ListaAutos titulo="En el taller ahora" autos={enTaller} color={COLORS.accent} vacio="No hay autos en el taller." />
+            <ListaAutos titulo="En espera" autos={enEspera} color={COLORS.steel} vacio="No hay autos en espera." />
+          </div>
+
+          <div style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 14, color: COLORS.text, marginBottom: 8, ...HEAD }}>
+            <CalendarClock size={15} /> Turnos de hoy ({turnos.length})
+          </div>
+          <div style={{ ...card, overflow: "hidden" }}>
+            {turnos.length === 0 ? (
+              <div style={{ padding: 14, fontSize: 13, color: COLORS.textMuted }}>No hay turnos para hoy.</div>
+            ) : (
+              turnos.map((t, i) => (
+                <div key={t.id} style={{ display: "flex", justifyContent: "space-between", gap: 8, padding: "10px 14px", borderTop: i ? `1px solid ${COLORS.border}` : "none", fontSize: 13, color: COLORS.text }}>
+                  <span>
+                    <span style={{ color: COLORS.accent, ...MONO }}>{String(t.hora || "").slice(0, 5)}</span> · {t.cliente_nombre}
+                    {t.auto_label ? <span style={{ color: COLORS.textMuted }}> · {t.auto_label}</span> : null}
+                  </span>
+                  <span style={{ color: COLORS.textMuted }}>{t.servicio}</span>
+                </div>
+              ))
+            )}
+          </div>
+
+          <Link href="/movimientos" style={{ display: "inline-flex", alignItems: "center", gap: 4, marginTop: 16, fontSize: 13, color: COLORS.textMuted }}>
+            Ver ingresos y egresos del mes <ChevronRight size={14} />
+          </Link>
+        </>
       )}
     </Shell>
   );

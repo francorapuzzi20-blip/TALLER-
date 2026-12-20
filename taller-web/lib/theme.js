@@ -26,3 +26,11 @@ export const hoyLocal = () => {
   const p = (n) => String(n).padStart(2, "0");
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
 };
+
+// Estados posibles de un auto, con sus colores.
+export const ESTADOS_AUTO = [
+  { value: "En taller", color: "#F5871F", bg: "#3A2A18" },
+  { value: "En espera", color: "#6C93AA", bg: "#20262B" },
+  { value: "Entregado", color: "#8B98A1", bg: "transparent" },
+];
+export const estadoAuto = (v) => ESTADOS_AUTO.find((e) => e.value === v) || ESTADOS_AUTO[2];

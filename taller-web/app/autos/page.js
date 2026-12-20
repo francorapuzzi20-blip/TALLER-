@@ -2,7 +2,7 @@
 import { useEffect, useState } from "react";
 import { Plus } from "lucide-react";
 import { supabase } from "../../lib/supabaseClient";
-import { COLORS, HEAD, MONO } from "../../lib/theme";
+import { COLORS, HEAD, MONO, ESTADOS_AUTO, estadoAuto } from "../../lib/theme";
 import Shell from "../../components/Shell";
 
 export default function AutosPage() {
@@ -13,6 +13,8 @@ export default function AutosPage() {
   const [modelo, setModelo] = useState("");
   const [anio, setAnio] = useState("");
   const [clienteId, setClienteId] = useState("");
+  const [estadoNuevo, setEstadoNuevo] = useState("En taller");
+  const [filtro, setFiltro] = useState("Todos");
   const [cargando, setCargando] = useState(true);
 
   const cargar = async () => {
@@ -41,7 +43,7 @@ export default function AutosPage() {
       modelo,
       anio: anio ? Number(anio) : null,
       cliente_id: clienteId || null,
-      estado: "En taller",
+      estado: estadoNuevo,
     });
     if (!error) {
       setPlaca("");
@@ -54,8 +56,9 @@ export default function AutosPage() {
     }
   };
 
-  const toggleEstado = async (auto) => {
-    const nuevoEstado = auto.estado === "En taller" ? "Entregado" : "En taller";
+  const cambiarEstado = async (auto, nuevoEstado) => {
+    if (nuevoEstado === auto.estado) return;
+    setAutos((prev) => prev.map((x) => (x.id === auto.id ? { ...x, estado: nuevoEstado } : x)));
     const { error } = await supabase.from("autos").update({ estado: nuevoEstado }).eq("id", auto.id);
     if (!error) cargar();
     else alert("Error al actualizar: " + error.message);
@@ -85,12 +88,35 @@ export default function AutosPage() {
         <input value={marca} onChange={(e) => setMarca(e.target.value)} placeholder="Marca" style={{ ...inputStyle, flex: 1, minWidth: 100 }} />
         <input value={modelo} onChange={(e) => setModelo(e.target.value)} placeholder="Modelo" style={{ ...inputStyle, flex: 1, minWidth: 100 }} />
         <input value={anio} onChange={(e) => setAnio(e.target.value)} placeholder="Año" type="number" style={{ ...inputStyle, width: 80 }} />
+        <select value={estadoNuevo} onChange={(e) => setEstadoNuevo(e.target.value)} style={{ ...inputStyle, width: 120 }}>
+          {ESTADOS_AUTO.map((e) => (
+            <option key={e.value} value={e.value}>
+              {e.value}
+            </option>
+          ))}
+        </select>
         <button
           onClick={agregar}
           style={{ display: "flex", alignItems: "center", gap: 6, background: COLORS.accent, color: "#1A1204", border: "none", borderRadius: 6, padding: "8px 14px", fontSize: 14, ...HEAD }}
         >
           <Plus size={15} /> Agregar
         </button>
+      </div>
+
+      <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginBottom: 12 }}>
+        {["Todos", ...ESTADOS_AUTO.map((e) => e.value)].map((f) => {
+          const n = f === "Todos" ? autos.length : autos.filter((a) => (a.estado || "Entregado") === f).length;
+          const activo = filtro === f;
+          return (
+            <button
+              key={f}
+              onClick={() => setFiltro(f)}
+              style={{ fontSize: 13, padding: "6px 12px", borderRadius: 6, cursor: "pointer", border: `1px solid ${activo ? COLORS.accent : COLORS.border}`, background: activo ? COLORS.accentDim : "transparent", color: activo ? COLORS.accent : COLORS.textMuted, ...HEAD }}
+            >
+              {f} ({n})
+            </button>
+          );
+        })}
       </div>
 
       {cargando ? (
@@ -102,7 +128,7 @@ export default function AutosPage() {
               Todavía no hay autos registrados
             </div>
           )}
-          {autos.map((a) => (
+          {autos.filter((a) => filtro === "Todos" || (a.estado || "Entregado") === filtro).map((a) => (
             <div
               key={a.id}
               style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "12px 16px", background: COLORS.panel, borderTop: `1px solid ${COLORS.border}` }}
@@ -115,20 +141,27 @@ export default function AutosPage() {
               </div>
               <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
                 <div style={{ ...MONO, color: COLORS.accent, fontSize: 13 }}>{a.placa}</div>
-                <button
-                  onClick={() => toggleEstado(a)}
+                <select
+                  value={a.estado || "Entregado"}
+                  onChange={(e) => cambiarEstado(a, e.target.value)}
                   style={{
                     ...MONO,
                     fontSize: 12,
-                    padding: "6px 10px",
+                    padding: "6px 8px",
                     borderRadius: 6,
-                    border: `1px solid ${a.estado === "En taller" ? COLORS.accent : COLORS.border}`,
-                    background: a.estado === "En taller" ? COLORS.accentDim : "transparent",
-                    color: a.estado === "En taller" ? COLORS.accent : COLORS.textMuted,
+                    cursor: "pointer",
+                    outline: "none",
+                    border: `1px solid ${estadoAuto(a.estado).color}`,
+                    background: estadoAuto(a.estado).bg === "transparent" ? COLORS.panel : estadoAuto(a.estado).bg,
+                    color: estadoAuto(a.estado).color,
                   }}
                 >
-                  {a.estado || "Entregado"}
-                </button>
+                  {ESTADOS_AUTO.map((e) => (
+                    <option key={e.value} value={e.value}>
+                      {e.value}
+                    </option>
+                  ))}
+                </select>
               </div>
             </div>
           ))}
