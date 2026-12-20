@@ -13,8 +13,8 @@ function Numero({ icon: Icon, label, value, color, href }) {
     <div
       style={{
         flex: 1,
-        minWidth: 150,
-        padding: "16px 18px",
+        minWidth: 130,
+        padding: "14px 16px",
         borderRadius: 12,
         cursor: href ? "pointer" : "default",
         background: `linear-gradient(135deg, ${color}22 0%, ${COLORS.panel} 70%)`,
@@ -32,7 +32,7 @@ function Numero({ icon: Icon, label, value, color, href }) {
     </div>
   );
   return href ? (
-    <Link href={href} style={{ flex: 1, minWidth: 150, display: "flex" }}>
+    <Link href={href} style={{ flex: 1, minWidth: 130, display: "flex" }}>
       {contenido}
     </Link>
   ) : (
@@ -115,7 +115,7 @@ export default function Dashboard() {
         <>
           <div style={{ marginBottom: 20 }}>
             <div style={{ fontSize: 22, color: COLORS.text, ...HEAD }}>{saludo}</div>
-            <div style={{ fontSize: 13, color: COLORS.textMuted, textTransform: "capitalize" }}>{fechaLarga}</div>
+            <div style={{ fontSize: 13, color: COLORS.textMuted }}>{fechaLarga.charAt(0).toUpperCase() + fechaLarga.slice(1)}</div>
           </div>
 
           <div style={{ fontSize: 12, letterSpacing: 1, color: COLORS.textMuted, marginBottom: 8, textTransform: "uppercase", ...HEAD }}>Autos</div>
