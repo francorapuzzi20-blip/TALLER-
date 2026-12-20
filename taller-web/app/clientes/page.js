@@ -1,8 +1,8 @@
 "use client";
 import { useEffect, useState } from "react";
-import { Plus, Phone } from "lucide-react";
+import { Plus, Phone, ChevronRight, ArrowLeft, Car, FileText, CalendarClock } from "lucide-react";
 import { supabase } from "../../lib/supabaseClient";
-import { COLORS, HEAD } from "../../lib/theme";
+import { COLORS, HEAD, MONO, fmt } from "../../lib/theme";
 import Shell from "../../components/Shell";
 
 export default function ClientesPage() {
@@ -10,6 +10,7 @@ export default function ClientesPage() {
   const [nombre, setNombre] = useState("");
   const [telefono, setTelefono] = useState("");
   const [cargando, setCargando] = useState(true);
+  const [clienteAbierto, setClienteAbierto] = useState(null);
 
   const cargar = async () => {
     setCargando(true);
@@ -44,6 +45,14 @@ export default function ClientesPage() {
     outline: "none",
   };
 
+  if (clienteAbierto) {
+    return (
+      <Shell title={clienteAbierto.nombre}>
+        <FichaCliente cliente={clienteAbierto} onVolver={() => setClienteAbierto(null)} />
+      </Shell>
+    );
+  }
+
   return (
     <Shell title="Clientes">
       <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginBottom: 16 }}>
@@ -67,20 +76,216 @@ export default function ClientesPage() {
             </div>
           )}
           {clientes.map((c) => (
-            <div
+            <button
               key={c.id}
-              style={{ display: "flex", justifyContent: "space-between", padding: "12px 16px", background: COLORS.panel, borderTop: `1px solid ${COLORS.border}` }}
+              onClick={() => setClienteAbierto(c)}
+              style={{ width: "100%", textAlign: "left", cursor: "pointer", display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, padding: "12px 16px", background: COLORS.panel, border: "none", borderTop: `1px solid ${COLORS.border}` }}
             >
               <div style={{ fontSize: 14, color: COLORS.text }}>{c.nombre}</div>
-              {c.telefono && (
-                <div style={{ display: "flex", alignItems: "center", gap: 4, fontSize: 12, color: COLORS.textMuted }}>
-                  <Phone size={12} /> {c.telefono}
-                </div>
-              )}
-            </div>
+              <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                {c.telefono && (
+                  <span style={{ display: "flex", alignItems: "center", gap: 4, fontSize: 12, color: COLORS.textMuted }}>
+                    <Phone size={12} /> {c.telefono}
+                  </span>
+                )}
+                <ChevronRight size={16} color={COLORS.textMuted} />
+              </div>
+            </button>
           ))}
         </div>
       )}
     </Shell>
+  );
+}
+
+function fmtFecha(f) {
+  if (!f) return "";
+  const [y, m, d] = String(f).slice(0, 10).split("-");
+  return `${d}/${m}/${y}`;
+}
+
+function totalDoc(doc) {
+  return (doc.documento_items || []).reduce((a, it) => a + Number(it.cantidad) * Number(it.precio_unitario), 0);
+}
+
+function montoPagado(doc) {
+  return (doc.pagos || []).reduce((a, p) => a + Number(p.monto), 0);
+}
+
+function estadoLabel(doc) {
+  if (doc.tipo !== "factura") return { label: "Presupuesto", color: COLORS.steel };
+  const total = totalDoc(doc);
+  const pagado = montoPagado(doc);
+  if (pagado <= 0) return { label: "No pagado", color: COLORS.expense };
+  if (pagado >= total) return { label: "Pagado", color: COLORS.income };
+  return { label: "Pago parcial", color: COLORS.accent };
+}
+
+function Seccion({ icon: Icon, titulo, children }) {
+  return (
+    <div style={{ marginBottom: 20 }}>
+      <div style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 14, color: COLORS.textMuted, marginBottom: 8, ...HEAD }}>
+        <Icon size={15} /> {titulo}
+      </div>
+      {children}
+    </div>
+  );
+}
+
+function Vacio({ texto }) {
+  return <div style={{ padding: 16, borderRadius: 8, background: COLORS.panel, border: `1px solid ${COLORS.border}`, color: COLORS.textMuted, fontSize: 13 }}>{texto}</div>;
+}
+
+function FichaCliente({ cliente, onVolver }) {
+  const [autos, setAutos] = useState([]);
+  const [docs, setDocs] = useState([]);
+  const [turnos, setTurnos] = useState([]);
+  const [cargando, setCargando] = useState(true);
+  const [abierto, setAbierto] = useState(null);
+
+  useEffect(() => {
+    const cargar = async () => {
+      setCargando(true);
+      const [a, d, t] = await Promise.all([
+        supabase.from("autos").select("*").eq("cliente_id", cliente.id),
+        supabase.from("documentos").select("*, documento_items(*), pagos(*)").eq("cliente_id", cliente.id).order("fecha", { ascending: false }),
+        supabase.from("turnos").select("*").eq("cliente_id", cliente.id).order("fecha", { ascending: false }),
+      ]);
+      setAutos(a.data || []);
+      setDocs(d.data || []);
+      setTurnos(t.data || []);
+      setCargando(false);
+    };
+    cargar();
+  }, [cliente.id]);
+
+  const facturas = docs.filter((d) => d.tipo === "factura");
+  const totalFacturado = facturas.reduce((a, d) => a + totalDoc(d), 0);
+  const deuda = facturas.reduce((a, d) => a + Math.max(0, totalDoc(d) - montoPagado(d)), 0);
+
+  const card = { background: COLORS.panel, border: `1px solid ${COLORS.border}`, borderRadius: 8 };
+
+  return (
+    <div>
+      <button onClick={onVolver} style={{ display: "flex", alignItems: "center", gap: 6, background: "transparent", border: "none", color: COLORS.textMuted, fontSize: 14, marginBottom: 16, cursor: "pointer", padding: 0 }}>
+        <ArrowLeft size={15} /> Volver a clientes
+      </button>
+
+      <div style={{ ...card, padding: 16, marginBottom: 20 }}>
+        <div style={{ fontSize: 18, color: COLORS.text, marginBottom: 4, ...HEAD }}>{cliente.nombre}</div>
+        {cliente.telefono && (
+          <div style={{ display: "flex", alignItems: "center", gap: 4, fontSize: 13, color: COLORS.textMuted, marginBottom: 12 }}>
+            <Phone size={13} /> {cliente.telefono}
+          </div>
+        )}
+        <div style={{ display: "flex", flexWrap: "wrap", gap: 16, fontSize: 13 }}>
+          <div>
+            <div style={{ color: COLORS.textMuted }}>Trabajos</div>
+            <div style={{ color: COLORS.text, fontSize: 16, ...MONO }}>{docs.length}</div>
+          </div>
+          <div>
+            <div style={{ color: COLORS.textMuted }}>Total facturado</div>
+            <div style={{ color: COLORS.income, fontSize: 16, ...MONO }}>{fmt(totalFacturado)}</div>
+          </div>
+          <div>
+            <div style={{ color: COLORS.textMuted }}>Debe</div>
+            <div style={{ color: deuda > 0 ? COLORS.expense : COLORS.text, fontSize: 16, ...MONO }}>{fmt(deuda)}</div>
+          </div>
+        </div>
+      </div>
+
+      {cargando ? (
+        <div style={{ color: COLORS.textMuted, fontSize: 14 }}>Cargando...</div>
+      ) : (
+        <>
+          <Seccion icon={FileText} titulo="Trabajos realizados (presupuestos y facturas)">
+            {docs.length === 0 ? (
+              <Vacio texto="Todavía no hay trabajos cargados para este cliente." />
+            ) : (
+              <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+                {docs.map((d) => {
+                  const est = estadoLabel(d);
+                  const open = abierto === d.id;
+                  return (
+                    <div key={d.id} style={card}>
+                      <button
+                        onClick={() => setAbierto(open ? null : d.id)}
+                        style={{ width: "100%", textAlign: "left", cursor: "pointer", background: "transparent", border: "none", padding: "12px 16px", display: "flex", justifyContent: "space-between", gap: 8 }}
+                      >
+                        <div>
+                          <div style={{ fontSize: 14, color: COLORS.text }}>{d.auto_label || "Sin auto"}</div>
+                          <div style={{ fontSize: 12, color: COLORS.textMuted, ...MONO }}>
+                            {fmtFecha(d.fecha)} · {d.tipo}
+                          </div>
+                        </div>
+                        <div style={{ textAlign: "right" }}>
+                          <div style={{ fontSize: 14, color: COLORS.text, ...MONO }}>{fmt(totalDoc(d))}</div>
+                          <div style={{ fontSize: 12, color: est.color }}>{est.label}</div>
+                        </div>
+                      </button>
+                      {open && (
+                        <div style={{ padding: "0 16px 12px", borderTop: `1px solid ${COLORS.border}` }}>
+                          {(d.documento_items || []).map((it) => (
+                            <div key={it.id} style={{ display: "flex", justifyContent: "space-between", padding: "8px 0", fontSize: 13, color: COLORS.text }}>
+                              <div>
+                                <div>{it.descripcion}</div>
+                                <div style={{ fontSize: 11, color: COLORS.textMuted }}>
+                                  {it.tipo_item === "mano_obra" ? "Mano de obra" : "Repuesto"} · x{it.cantidad}
+                                </div>
+                              </div>
+                              <div style={{ ...MONO }}>{fmt(it.cantidad * it.precio_unitario)}</div>
+                            </div>
+                          ))}
+                          {d.tipo === "factura" && (
+                            <div style={{ display: "flex", justifyContent: "space-between", fontSize: 12, color: COLORS.textMuted, paddingTop: 6 }}>
+                              <span>Pagado: {fmt(montoPagado(d))}</span>
+                              <span>Debe: {fmt(Math.max(0, totalDoc(d) - montoPagado(d)))}</span>
+                            </div>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </Seccion>
+
+          <Seccion icon={Car} titulo="Autos">
+            {autos.length === 0 ? (
+              <Vacio texto="No tiene autos cargados." />
+            ) : (
+              <div style={{ ...card, overflow: "hidden" }}>
+                {autos.map((a, i) => (
+                  <div key={a.id} style={{ display: "flex", justifyContent: "space-between", padding: "10px 16px", borderTop: i ? `1px solid ${COLORS.border}` : "none", fontSize: 14, color: COLORS.text }}>
+                    <span>
+                      {a.marca} {a.modelo} <span style={{ color: COLORS.textMuted, ...MONO }}>· {a.placa}</span>
+                    </span>
+                    {a.estado && <span style={{ fontSize: 12, color: a.estado === "En taller" ? COLORS.accent : COLORS.textMuted }}>{a.estado}</span>}
+                  </div>
+                ))}
+              </div>
+            )}
+          </Seccion>
+
+          <Seccion icon={CalendarClock} titulo="Turnos">
+            {turnos.length === 0 ? (
+              <Vacio texto="No tiene turnos registrados." />
+            ) : (
+              <div style={{ ...card, overflow: "hidden" }}>
+                {turnos.map((t, i) => (
+                  <div key={t.id} style={{ display: "flex", justifyContent: "space-between", gap: 8, padding: "10px 16px", borderTop: i ? `1px solid ${COLORS.border}` : "none", fontSize: 13, color: COLORS.text }}>
+                    <span>{t.servicio || "Turno"}{t.auto_label ? ` · ${t.auto_label}` : ""}</span>
+                    <span style={{ color: COLORS.textMuted, ...MONO }}>
+                      {fmtFecha(t.fecha)} {t.hora ? String(t.hora).slice(0, 5) : ""}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </Seccion>
+        </>
+      )}
+    </div>
   );
 }
