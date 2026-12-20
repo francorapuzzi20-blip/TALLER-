@@ -140,7 +140,7 @@ export default function AutosPage() {
                 <div style={{ fontSize: 12, color: COLORS.textMuted }}>{a.clientes?.nombre || "Sin dueño asignado"}</div>
               </div>
               <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-                <div style={{ ...MONO, color: COLORS.accent, fontSize: 13 }}>{a.placa}</div>
+                <div style={{ ...MONO, color: COLORS.accent, fontSize: 13, whiteSpace: "nowrap" }}>{a.placa}</div>
                 <select
                   value={a.estado || "Entregado"}
                   onChange={(e) => cambiarEstado(a, e.target.value)}
