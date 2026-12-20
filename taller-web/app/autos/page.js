@@ -41,7 +41,7 @@ export default function AutosPage() {
       modelo,
       anio: anio ? Number(anio) : null,
       cliente_id: clienteId || null,
-      estado: "Entregado",
+      estado: "En taller",
     });
     if (!error) {
       setPlaca("");
