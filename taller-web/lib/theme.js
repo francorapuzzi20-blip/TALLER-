@@ -40,7 +40,7 @@ export const nombreAuto = (a) => `${a?.marca || ""} ${a?.modelo || ""}`.trim() |
 
 // Categorías de ingresos y egresos.
 export const CATEGORIAS = {
-  ingreso: ["Cobro de trabajos", "Otros ingresos"],
+  ingreso: ["Cobros", "Otros ingresos"],
   egreso: ["Repuestos", "Sueldos", "Alquiler", "Luz y servicios", "Herramientas", "Impuestos", "Otros gastos"],
 };
 export const FORMAS_PAGO = ["Efectivo", "Transferencia", "Tarjeta"];

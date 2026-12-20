@@ -120,15 +120,22 @@ export default function MovimientosPage() {
     .sort((a, b) => b.total - a.total);
   const maxCat = Math.max(1, ...porCategoria.map((x) => x.total));
 
+  const textoBusqueda = (m) => {
+    const d = m.documento_id ? docs.find((x) => x.id === m.documento_id) : null;
+    const t = `${m.concepto} ${m.categoria || ""} ${m.forma_pago || ""} ${d ? d.cliente_nombre + " " + (d.auto_label || "") : ""}`.toLowerCase();
+    return t + " " + t.replace(/\s/g, "");
+  };
   const visibles = useMemo(() => {
     const q = busqueda.trim().toLowerCase();
+    const qs = q.replace(/\s/g, "");
     return enRango.filter(
       (m) =>
         (filtroTipo === "todos" || m.tipo === filtroTipo) &&
         (filtroCat === "todas" || (m.categoria || "") === filtroCat) &&
-        (!q || `${m.concepto} ${m.categoria || ""} ${m.forma_pago || ""}`.toLowerCase().includes(q))
+        (!q || textoBusqueda(m).includes(q) || textoBusqueda(m).includes(qs))
     );
-  }, [enRango, busqueda, filtroTipo, filtroCat]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [enRango, busqueda, filtroTipo, filtroCat, docs]);
 
   const docLabel = (d) => `${d.tipo === "factura" ? "Factura" : "Presupuesto"} ${fmtFecha(d.fecha, true)} · ${d.cliente_nombre}${d.auto_label ? " · " + d.auto_label : ""}`;
   const docPorId = Object.fromEntries(docs.map((d) => [d.id, d]));
@@ -196,10 +203,27 @@ export default function MovimientosPage() {
           <option value="egreso">Egreso (gasto)</option>
         </select>
       </label>
-      <label style={label}>
+      <div style={{ ...label, gridColumn: "span 2" }}>
         Fecha
-        <input type="date" value={f.fecha} onChange={(e) => set({ ...f, fecha: e.target.value })} style={{ ...inputStyle, colorScheme: "dark" }} />
-      </label>
+        <div style={{ display: "flex", flexWrap: "wrap", gap: 6, alignItems: "center" }}>
+          <button type="button" onClick={() => set({ ...f, fecha: hoy })} style={chip(f.fecha === hoy)}>
+            Hoy
+          </button>
+          <button type="button" onClick={() => set({ ...f, fecha: shiftDate(hoy, -1) })} style={chip(f.fecha === shiftDate(hoy, -1))}>
+            Ayer
+          </button>
+          <label style={{ ...chip(f.fecha !== hoy && f.fecha !== shiftDate(hoy, -1)), position: "relative", display: "inline-flex", alignItems: "center", gap: 4 }}>
+            {f.fecha !== hoy && f.fecha !== shiftDate(hoy, -1) ? fmtFecha(f.fecha) : "Otra fecha"}
+            <input
+              type="date"
+              value={f.fecha}
+              onChange={(e) => e.target.value && set({ ...f, fecha: e.target.value })}
+              onClick={(e) => e.currentTarget.showPicker && e.currentTarget.showPicker()}
+              style={{ position: "absolute", inset: 0, opacity: 0, cursor: "pointer", width: "100%" }}
+            />
+          </label>
+        </div>
+      </div>
       <label style={{ ...label, gridColumn: "span 2" }}>
         Concepto
         <input value={f.concepto} onChange={(e) => set({ ...f, concepto: e.target.value })} placeholder={f.tipo === "ingreso" ? "Ej: Seña de un trabajo" : "Ej: Pastillas de freno"} style={inputStyle} />
@@ -336,7 +360,7 @@ export default function MovimientosPage() {
       <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginBottom: 10, alignItems: "center" }}>
         <div style={{ position: "relative", flex: 1, minWidth: 180 }}>
           <Search size={14} color={COLORS.textMuted} style={{ position: "absolute", left: 10, top: "50%", transform: "translateY(-50%)" }} />
-          <input value={busqueda} onChange={(e) => setBusqueda(e.target.value)} placeholder="Buscar movimiento" style={{ ...inputStyle, paddingLeft: 30 }} />
+          <input value={busqueda} onChange={(e) => setBusqueda(e.target.value)} placeholder="Buscar: concepto, cliente, patente, categoría o forma de pago" style={{ ...inputStyle, paddingLeft: 30 }} />
         </div>
         <select value={filtroTipo} onChange={(e) => setFiltroTipo(e.target.value)} style={{ ...inputStyle, width: "auto" }}>
           <option value="todos">Todos</option>
@@ -349,6 +373,10 @@ export default function MovimientosPage() {
             <option key={c}>{c}</option>
           ))}
         </select>
+      </div>
+
+      <div style={{ fontSize: 11, color: COLORS.textMuted, marginBottom: 10 }}>
+        Busca dentro de {vista === "diario" ? "el día" : "el mes"} elegido. Escribí cualquier parte del texto: un nombre de cliente ("Juan"), una patente ("AB 123"), lo que compraste ("pastillas"), una categoría ("alquiler") o la forma de pago ("efectivo").
       </div>
 
       {/* Lista */}

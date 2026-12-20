@@ -418,6 +418,23 @@ function DocumentoPapel({ doc, onClose, onCambio }) {
     if (!error) onCambio();
   };
 
+  const [confirmarBorrado, setConfirmarBorrado] = useState(false);
+  const [borrando, setBorrando] = useState(false);
+  const borrarDocumento = async () => {
+    setBorrando(true);
+    // Los ingresos automáticos de los pagos se borran solos con los pagos.
+    await supabase.from("pagos").delete().eq("documento_id", doc.id);
+    await supabase.from("documento_items").delete().eq("documento_id", doc.id);
+    const { error } = await supabase.from("documentos").delete().eq("id", doc.id);
+    setBorrando(false);
+    if (error) {
+      alert("Error al borrar: " + error.message);
+      return;
+    }
+    onClose();
+    onCambio();
+  };
+
   const convertirAFactura = async () => {
     setConvirtiendo(true);
     const { error } = await supabase.from("documentos").update({ tipo: "factura", estado: "pendiente" }).eq("id", doc.id);
@@ -580,6 +597,25 @@ function DocumentoPapel({ doc, onClose, onCambio }) {
                 style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 6, padding: "10px 16px", borderRadius: 6, background: COLORS.accent, color: "#1A1204", border: "none", fontSize: 14, ...HEAD }}
               >
                 <ArrowRightLeft size={15} /> {convirtiendo ? "Convirtiendo..." : "Convertir a factura"}
+              </button>
+            )}
+          </div>
+          <div className="no-print" style={{ marginTop: 12, paddingTop: 12, borderTop: "1px solid #D8D3C4" }}>
+            {confirmarBorrado ? (
+              <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 8, fontSize: 13, color: "#A33A2E" }}>
+                <span>
+                  ¿Borrar {doc.tipo === "factura" ? "esta factura" : "este presupuesto"}?{doc.tipo === "factura" && (doc.pagos || []).length > 0 ? " También se borran sus pagos y los ingresos que generaron." : ""} No se puede deshacer.
+                </span>
+                <button onClick={borrarDocumento} disabled={borrando} style={{ padding: "8px 12px", borderRadius: 6, background: "#A33A2E", color: "#fff", border: "none", fontSize: 13 }}>
+                  {borrando ? "Borrando..." : "Sí, borrar"}
+                </button>
+                <button onClick={() => setConfirmarBorrado(false)} style={{ padding: "8px 12px", borderRadius: 6, background: "transparent", color: "#5F5E5A", border: "1px solid #D8D3C4", fontSize: 13 }}>
+                  No
+                </button>
+              </div>
+            ) : (
+              <button onClick={() => setConfirmarBorrado(true)} style={{ display: "flex", alignItems: "center", gap: 6, padding: "8px 12px", borderRadius: 6, background: "transparent", color: "#A33A2E", border: "1px solid #A33A2E", fontSize: 13 }}>
+                <Trash2 size={14} /> Borrar {doc.tipo === "factura" ? "factura" : "presupuesto"}
               </button>
             )}
           </div>
