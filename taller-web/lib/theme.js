@@ -17,7 +17,7 @@ export const COLORS = {
 export const HEAD = { fontFamily: "'Space Grotesk', sans-serif" };
 export const MONO = { fontFamily: "'IBM Plex Mono', monospace" };
 
-export const fmt = (n) => "$" + Number(n || 0).toLocaleString("es-AR");
+export const fmt = (n) => (Number(n) < 0 ? "−$" : "$") + Math.abs(Number(n || 0)).toLocaleString("es-AR");
 
 // Fecha de hoy en la hora local (Argentina), formato AAAA-MM-DD.
 // No usar toISOString(): eso da la fecha en UTC y después de las 21 h marca el día siguiente.
