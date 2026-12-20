@@ -37,3 +37,25 @@ export const estadoAuto = (v) => ESTADOS_AUTO.find((e) => e.value === v) || ESTA
 
 // Nombre del auto para mostrar ("Chevrolet Onix"). Antes había marca y modelo separados; ahora se usa un solo campo.
 export const nombreAuto = (a) => `${a?.marca || ""} ${a?.modelo || ""}`.trim() || "Auto";
+
+// Categorías de ingresos y egresos.
+export const CATEGORIAS = {
+  ingreso: ["Cobro de trabajos", "Otros ingresos"],
+  egreso: ["Repuestos", "Sueldos", "Alquiler", "Luz y servicios", "Herramientas", "Impuestos", "Otros gastos"],
+};
+export const FORMAS_PAGO = ["Efectivo", "Transferencia", "Tarjeta"];
+
+// Lee un monto escrito a mano: "85.000", "85000", "1.250,50" → número.
+export const parseMonto = (v) => {
+  const s = String(v ?? "").trim().replace(/\s|\$/g, "");
+  if (!s) return NaN;
+  const limpio = s.replace(/\./g, "").replace(",", ".");
+  return Number(limpio);
+};
+
+// "2026-12-20" → "20/12/2026" (o "20/12" si corto = true).
+export const fmtFecha = (f, corto = false) => {
+  if (!f) return "";
+  const [y, m, d] = String(f).slice(0, 10).split("-");
+  return corto ? `${d}/${m}` : `${d}/${m}/${y}`;
+};

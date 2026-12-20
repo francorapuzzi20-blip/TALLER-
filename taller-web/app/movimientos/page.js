@@ -1,75 +1,90 @@
 "use client";
-import { useEffect, useState } from "react";
-import { Plus, ArrowUpRight, ArrowDownRight, ChevronLeft, ChevronRight, Pencil, Trash2, Check, X } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { Plus, ChevronLeft, ChevronRight, Pencil, Trash2, Check, X, Search, Link2, Wallet, Banknote, CreditCard, Landmark } from "lucide-react";
 import { supabase } from "../../lib/supabaseClient";
-import { COLORS, HEAD, MONO, fmt, hoyLocal } from "../../lib/theme";
+import { COLORS, HEAD, MONO, fmt, hoyLocal, CATEGORIAS, FORMAS_PAGO, parseMonto, fmtFecha } from "../../lib/theme";
 import Shell from "../../components/Shell";
 
-function Kpi({ label, value, tone }) {
+const MESES = ["Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio", "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre"];
+const DIAS = ["Domingo", "Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado"];
+
+const p2 = (n) => String(n).padStart(2, "0");
+const shiftDate = (dateStr, delta) => {
+  const [y, m, d] = dateStr.split("-").map(Number);
+  const dt = new Date(y, m - 1, d + delta);
+  return `${dt.getFullYear()}-${p2(dt.getMonth() + 1)}-${p2(dt.getDate())}`;
+};
+const shiftMonth = (dateStr, delta) => {
+  const [y, m] = dateStr.split("-").map(Number);
+  const dt = new Date(y, m - 1 + delta, 1);
+  return `${dt.getFullYear()}-${p2(dt.getMonth() + 1)}-01`;
+};
+const nombreMes = (dateStr) => {
+  const [y, m] = dateStr.split("-").map(Number);
+  return `${MESES[m - 1]} ${y}`;
+};
+const nombreDia = (dateStr) => {
+  const [y, m, d] = dateStr.split("-").map(Number);
+  return `${DIAS[new Date(y, m - 1, d).getDay()]} ${p2(d)}/${p2(m)}/${y}`;
+};
+
+const ICONO_PAGO = { Efectivo: Banknote, Transferencia: Landmark, Tarjeta: CreditCard };
+
+function totalDoc(doc) {
+  return (doc.documento_items || []).reduce((a, it) => a + Number(it.cantidad) * Number(it.precio_unitario), 0);
+}
+function montoPagado(doc) {
+  return (doc.pagos || []).reduce((a, p) => a + Number(p.monto), 0);
+}
+
+function Kpi({ label, value, tone, sub }) {
   return (
-    <div style={{ background: COLORS.panel, border: `1px solid ${COLORS.border}`, borderRadius: 8, padding: 16, flex: 1, minWidth: 140 }}>
-      <div style={{ fontSize: 12, color: COLORS.textMuted, marginBottom: 8, ...HEAD }}>{label}</div>
-      <div style={{ fontSize: 20, color: tone || COLORS.text, ...MONO }}>{value}</div>
+    <div style={{ background: `linear-gradient(135deg, ${tone}1f 0%, ${COLORS.panel} 70%)`, border: `1px solid ${tone}55`, borderRadius: 10, padding: "12px 14px", flex: 1, minWidth: 130 }}>
+      <div style={{ fontSize: 12, color: COLORS.textMuted, marginBottom: 6, ...HEAD }}>{label}</div>
+      <div style={{ fontSize: 20, fontWeight: 600, color: tone, ...MONO }}>{value}</div>
+      {sub && <div style={{ fontSize: 11, color: COLORS.textMuted, marginTop: 4 }}>{sub}</div>}
     </div>
   );
 }
 
-const shiftDate = (dateStr, delta) => {
-  const d = new Date(dateStr + "T00:00:00");
-  d.setDate(d.getDate() + delta);
-  const p = (n) => String(n).padStart(2, "0");
-  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
-};
+function Variacion({ actual, anterior, invertir }) {
+  if (!anterior) return <span>sin datos del mes anterior</span>;
+  const pct = Math.round(((actual - anterior) / anterior) * 100);
+  const sube = pct > 0;
+  const bueno = invertir ? !sube : sube;
+  if (pct === 0) return <span>igual que el mes anterior</span>;
+  return (
+    <span style={{ color: bueno ? COLORS.income : COLORS.expense }}>
+      {sube ? "▲" : "▼"} {Math.abs(pct)}% vs. mes anterior
+    </span>
+  );
+}
 
 export default function MovimientosPage() {
+  const hoy = hoyLocal();
   const [movimientos, setMovimientos] = useState([]);
+  const [docs, setDocs] = useState([]);
   const [cargando, setCargando] = useState(true);
-  const [vista, setVista] = useState("mensual");
-  const [dia, setDia] = useState(hoyLocal());
+  const [vista, setVista] = useState("diario");
+  const [dia, setDia] = useState(hoy);
 
-  const [tipo, setTipo] = useState("ingreso");
-  const [concepto, setConcepto] = useState("");
-  const [monto, setMonto] = useState("");
-  const [fechaForm, setFechaForm] = useState(hoyLocal());
-
+  const [form, setForm] = useState({ tipo: "ingreso", fecha: hoy, concepto: "", monto: "", categoria: CATEGORIAS.ingreso[0], forma_pago: "Efectivo", documento_id: "" });
   const [editandoId, setEditandoId] = useState(null);
-  const [editTipo, setEditTipo] = useState("ingreso");
-  const [editConcepto, setEditConcepto] = useState("");
-  const [editMonto, setEditMonto] = useState("");
-  const [editFecha, setEditFecha] = useState("");
+  const [edit, setEdit] = useState(null);
+  const [borrandoId, setBorrandoId] = useState(null);
 
-  const empezarEdicion = (m) => {
-    setEditandoId(m.id);
-    setEditTipo(m.tipo);
-    setEditConcepto(m.concepto);
-    setEditMonto(String(m.monto));
-    setEditFecha(m.fecha);
-  };
-
-  const guardarEdicion = async (id) => {
-    const { error } = await supabase
-      .from("movimientos")
-      .update({ tipo: editTipo, concepto: editConcepto, monto: Number(editMonto), fecha: editFecha })
-      .eq("id", id);
-    if (!error) {
-      setEditandoId(null);
-      cargar();
-    } else {
-      alert("Error al guardar: " + error.message);
-    }
-  };
-
-  const borrarMovimiento = async (id) => {
-    if (!confirm("¿Borrar este movimiento?")) return;
-    const { error } = await supabase.from("movimientos").delete().eq("id", id);
-    if (!error) cargar();
-    else alert("Error al borrar: " + error.message);
-  };
+  const [busqueda, setBusqueda] = useState("");
+  const [filtroTipo, setFiltroTipo] = useState("todos");
+  const [filtroCat, setFiltroCat] = useState("todas");
 
   const cargar = async () => {
     setCargando(true);
-    const { data } = await supabase.from("movimientos").select("*").order("fecha", { ascending: false });
-    setMovimientos(data || []);
+    const [m, d] = await Promise.all([
+      supabase.from("movimientos").select("*").order("fecha", { ascending: false }).order("created_at", { ascending: false }),
+      supabase.from("documentos").select("id, tipo, fecha, cliente_nombre, auto_label, documento_items(*), pagos(*)").order("fecha", { ascending: false }),
+    ]);
+    setMovimientos(m.data || []);
+    setDocs(d.data || []);
     setCargando(false);
   };
 
@@ -77,169 +92,344 @@ export default function MovimientosPage() {
     cargar();
   }, []);
 
-  const mesActual = dia.slice(0, 7);
-  const enRango = movimientos.filter((m) => (vista === "diario" ? m.fecha === dia : m.fecha.slice(0, 7) === mesActual));
-  const ingresos = enRango.filter((m) => m.tipo === "ingreso").reduce((a, b) => a + Number(b.monto), 0);
-  const egresos = enRango.filter((m) => m.tipo === "egreso").reduce((a, b) => a + Number(b.monto), 0);
+  const mes = dia.slice(0, 7);
+  const mesAnterior = shiftMonth(dia, -1).slice(0, 7);
+  const enRango = movimientos.filter((m) => (vista === "diario" ? m.fecha === dia : m.fecha.slice(0, 7) === mes));
+  const suma = (lista, tipo) => lista.filter((m) => m.tipo === tipo).reduce((a, b) => a + Number(b.monto), 0);
+  const ingresos = suma(enRango, "ingreso");
+  const egresos = suma(enRango, "egreso");
+  const delMesAnterior = movimientos.filter((m) => m.fecha.slice(0, 7) === mesAnterior);
+  const ingresosAnt = suma(delMesAnterior, "ingreso");
+  const egresosAnt = suma(delMesAnterior, "egreso");
+
+  const facturas = docs.filter((d) => d.tipo === "factura");
+  const teDeben = facturas.reduce((a, d) => a + Math.max(0, totalDoc(d) - montoPagado(d)), 0);
+  const deudores = facturas.filter((d) => totalDoc(d) - montoPagado(d) > 0).length;
+
+  // Caja por forma de pago (lo que entró menos lo que salió con cada medio).
+  const caja = FORMAS_PAGO.map((fp) => {
+    const lista = enRango.filter((m) => (m.forma_pago || "Sin indicar") === fp);
+    return { fp, entra: suma(lista, "ingreso"), sale: suma(lista, "egreso") };
+  });
+  const sinForma = enRango.filter((m) => !m.forma_pago);
+
+  // Gastos por categoría.
+  const porCategoria = CATEGORIAS.egreso
+    .map((c) => ({ c, total: enRango.filter((m) => m.tipo === "egreso" && (m.categoria || "Otros gastos") === c).reduce((a, b) => a + Number(b.monto), 0) }))
+    .filter((x) => x.total > 0)
+    .sort((a, b) => b.total - a.total);
+  const maxCat = Math.max(1, ...porCategoria.map((x) => x.total));
+
+  const visibles = useMemo(() => {
+    const q = busqueda.trim().toLowerCase();
+    return enRango.filter(
+      (m) =>
+        (filtroTipo === "todos" || m.tipo === filtroTipo) &&
+        (filtroCat === "todas" || (m.categoria || "") === filtroCat) &&
+        (!q || `${m.concepto} ${m.categoria || ""} ${m.forma_pago || ""}`.toLowerCase().includes(q))
+    );
+  }, [enRango, busqueda, filtroTipo, filtroCat]);
+
+  const docLabel = (d) => `${d.tipo === "factura" ? "Factura" : "Presupuesto"} ${fmtFecha(d.fecha, true)} · ${d.cliente_nombre}${d.auto_label ? " · " + d.auto_label : ""}`;
+  const docPorId = Object.fromEntries(docs.map((d) => [d.id, d]));
+
+  const cambiarTipo = (f, set, tipo) => set({ ...f, tipo, categoria: CATEGORIAS[tipo][0], documento_id: tipo === "ingreso" ? "" : f.documento_id });
 
   const agregar = async () => {
-    if (!concepto.trim() || !monto) return;
-    const { error } = await supabase.from("movimientos").insert({ tipo, concepto, monto: Number(monto), fecha: fechaForm });
-    if (!error) {
-      setConcepto("");
-      setMonto("");
-      cargar();
-    } else {
-      alert("Error al guardar: " + error.message);
+    const monto = parseMonto(form.monto);
+    if (!form.concepto.trim() || !(monto > 0)) {
+      alert("Completá el concepto y un monto válido.");
+      return;
     }
+    const { error } = await supabase.from("movimientos").insert({
+      tipo: form.tipo,
+      concepto: form.concepto.trim(),
+      monto,
+      fecha: form.fecha,
+      categoria: form.categoria,
+      forma_pago: form.forma_pago,
+      documento_id: form.documento_id || null,
+    });
+    if (!error) {
+      setForm({ ...form, concepto: "", monto: "", documento_id: "" });
+      cargar();
+    } else alert("Error al guardar: " + error.message);
   };
 
-  const inputStyle = {
-    background: COLORS.panelAlt,
-    border: `1px solid ${COLORS.border}`,
-    color: COLORS.text,
-    borderRadius: 6,
-    padding: "8px 12px",
-    fontSize: 14,
-    outline: "none",
+  const empezarEdicion = (m) => {
+    setEditandoId(m.id);
+    setEdit({ tipo: m.tipo, fecha: m.fecha, concepto: m.concepto, monto: String(m.monto), categoria: m.categoria || CATEGORIAS[m.tipo][0], forma_pago: m.forma_pago || "Efectivo", documento_id: m.documento_id || "" });
   };
+
+  const guardarEdicion = async (id) => {
+    const monto = parseMonto(edit.monto);
+    if (!edit.concepto.trim() || !(monto > 0)) return;
+    const { error } = await supabase
+      .from("movimientos")
+      .update({ tipo: edit.tipo, concepto: edit.concepto.trim(), monto, fecha: edit.fecha, categoria: edit.categoria, forma_pago: edit.forma_pago, documento_id: edit.documento_id || null })
+      .eq("id", id);
+    if (!error) {
+      setEditandoId(null);
+      cargar();
+    } else alert("Error al guardar: " + error.message);
+  };
+
+  const borrar = async (id) => {
+    const { error } = await supabase.from("movimientos").delete().eq("id", id);
+    setBorrandoId(null);
+    if (!error) cargar();
+    else alert("Error al borrar: " + error.message);
+  };
+
+  const inputStyle = { background: COLORS.panelAlt, border: `1px solid ${COLORS.border}`, color: COLORS.text, borderRadius: 6, padding: "8px 10px", fontSize: 14, outline: "none", width: "100%", boxSizing: "border-box" };
+  const grilla = { display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(140px, 1fr))", gap: 10 };
+  const label = { display: "flex", flexDirection: "column", gap: 4, fontSize: 12, color: COLORS.textMuted };
+  const chip = (activo, color = COLORS.accent) => ({ fontSize: 13, padding: "6px 12px", borderRadius: 6, cursor: "pointer", border: `1px solid ${activo ? color : COLORS.border}`, background: activo ? `${color}22` : "transparent", color: activo ? color : COLORS.textMuted, ...HEAD });
+  const btnChico = (color, fondo) => ({ display: "flex", alignItems: "center", gap: 4, fontSize: 12, padding: "6px 10px", borderRadius: 6, border: `1px solid ${color}`, background: fondo || "transparent", color, cursor: "pointer" });
+
+  const camposMovimiento = (f, set) => (
+    <div style={grilla}>
+      <label style={label}>
+        Tipo
+        <select value={f.tipo} onChange={(e) => cambiarTipo(f, set, e.target.value)} style={inputStyle}>
+          <option value="ingreso">Ingreso</option>
+          <option value="egreso">Egreso (gasto)</option>
+        </select>
+      </label>
+      <label style={label}>
+        Fecha
+        <input type="date" value={f.fecha} onChange={(e) => set({ ...f, fecha: e.target.value })} style={{ ...inputStyle, colorScheme: "dark" }} />
+      </label>
+      <label style={{ ...label, gridColumn: "span 2" }}>
+        Concepto
+        <input value={f.concepto} onChange={(e) => set({ ...f, concepto: e.target.value })} placeholder={f.tipo === "ingreso" ? "Ej: Seña de un trabajo" : "Ej: Pastillas de freno"} style={inputStyle} />
+      </label>
+      <label style={label}>
+        Monto
+        <input value={f.monto} onChange={(e) => set({ ...f, monto: e.target.value })} placeholder="85.000" inputMode="decimal" style={inputStyle} />
+      </label>
+      <label style={label}>
+        Categoría
+        <select value={f.categoria} onChange={(e) => set({ ...f, categoria: e.target.value })} style={inputStyle}>
+          {CATEGORIAS[f.tipo].map((c) => (
+            <option key={c}>{c}</option>
+          ))}
+        </select>
+      </label>
+      <label style={label}>
+        Forma de pago
+        <select value={f.forma_pago} onChange={(e) => set({ ...f, forma_pago: e.target.value })} style={inputStyle}>
+          {FORMAS_PAGO.map((c) => (
+            <option key={c}>{c}</option>
+          ))}
+        </select>
+      </label>
+      {f.tipo === "egreso" && (
+        <label style={{ ...label, gridColumn: "span 2" }}>
+          Gasto de un trabajo (opcional)
+          <select value={f.documento_id} onChange={(e) => set({ ...f, documento_id: e.target.value })} style={inputStyle}>
+            <option value="">— No es de un trabajo puntual —</option>
+            {docs.map((d) => (
+              <option key={d.id} value={d.id}>
+                {docLabel(d)}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
+    </div>
+  );
 
   return (
     <Shell title="Ingresos y egresos">
-      <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 12, flexWrap: "wrap" }}>
-        {["mensual", "diario"].map((v) => (
-          <button
-            key={v}
-            onClick={() => setVista(v)}
-            style={{
-              padding: "6px 12px",
-              borderRadius: 6,
-              fontSize: 12,
-              textTransform: "capitalize",
-              background: vista === v ? COLORS.accentDim : "transparent",
-              color: vista === v ? COLORS.accent : COLORS.textMuted,
-              border: `1px solid ${vista === v ? COLORS.accent : COLORS.border}`,
-              ...HEAD,
-            }}
-          >
-            {v}
-          </button>
-        ))}
-        {vista === "diario" ? (
-          <div style={{ display: "flex", alignItems: "center", gap: 4 }}>
-            <button onClick={() => setDia((d) => shiftDate(d, -1))} style={{ padding: 6, border: `1px solid ${COLORS.border}`, borderRadius: 6, color: COLORS.textMuted, background: "transparent" }}>
-              <ChevronLeft size={14} />
-            </button>
-            <input type="date" value={dia} onChange={(e) => setDia(e.target.value)} style={{ ...inputStyle, colorScheme: "dark", padding: "6px 8px" }} />
-            <button onClick={() => setDia((d) => shiftDate(d, 1))} style={{ padding: 6, border: `1px solid ${COLORS.border}`, borderRadius: 6, color: COLORS.textMuted, background: "transparent" }}>
-              <ChevronRight size={14} />
-            </button>
-          </div>
-        ) : (
-          <span style={{ fontSize: 12, color: COLORS.textMuted, ...MONO }}>{mesActual}</span>
-        )}
-      </div>
-
-      <div style={{ display: "flex", flexWrap: "wrap", gap: 12, marginBottom: 16 }}>
-        <Kpi label={vista === "diario" ? "Ingresos del día" : "Ingresos del mes"} value={fmt(ingresos)} tone={COLORS.income} />
-        <Kpi label={vista === "diario" ? "Egresos del día" : "Egresos del mes"} value={fmt(egresos)} tone={COLORS.expense} />
-        <Kpi label="Balance" value={fmt(ingresos - egresos)} />
-      </div>
-
-      <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginBottom: 6, background: COLORS.panel, border: `1px solid ${COLORS.border}`, borderRadius: 8, padding: 12 }}>
-        <select value={tipo} onChange={(e) => setTipo(e.target.value)} style={inputStyle}>
-          <option value="ingreso">Ingreso</option>
-          <option value="egreso">Egreso</option>
-        </select>
-        <input
-          type="date"
-          value={fechaForm}
-          onChange={(e) => setFechaForm(e.target.value)}
-          onInput={(e) => setFechaForm(e.target.value)}
-          style={{ ...inputStyle, colorScheme: "dark" }}
-        />
-        <input value={concepto} onChange={(e) => setConcepto(e.target.value)} placeholder="Concepto" style={{ ...inputStyle, flex: 1, minWidth: 140 }} />
-        <input
-          value={monto}
-          onChange={(e) => setMonto(e.target.value)}
-          placeholder="Monto"
-          type="number"
-          inputMode="decimal"
-          style={{ ...inputStyle, width: 120 }}
-        />
-        <button
-          onClick={agregar}
-          style={{ display: "flex", alignItems: "center", gap: 6, background: COLORS.accent, color: "#1A1204", border: "none", borderRadius: 6, padding: "8px 14px", fontSize: 14, ...HEAD }}
-        >
-          <Plus size={15} /> Registrar
+      {/* Selector de vista y período */}
+      <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 14, flexWrap: "wrap" }}>
+        <button onClick={() => setVista("diario")} style={chip(vista === "diario")}>
+          Día
         </button>
-      </div>
-      <div style={{ fontSize: 12, color: COLORS.steel, marginBottom: 16, ...MONO }}>
-        Se va a registrar con fecha: {fechaForm}
+        <button onClick={() => setVista("mensual")} style={chip(vista === "mensual")}>
+          Mes
+        </button>
+        <div style={{ display: "flex", alignItems: "center", gap: 6, marginLeft: "auto" }}>
+          <button onClick={() => setDia((d) => (vista === "diario" ? shiftDate(d, -1) : shiftMonth(d, -1)))} style={{ padding: 6, border: `1px solid ${COLORS.border}`, borderRadius: 6, color: COLORS.textMuted, background: "transparent", cursor: "pointer" }}>
+            <ChevronLeft size={16} />
+          </button>
+          <span style={{ fontSize: 14, color: COLORS.text, minWidth: 150, textAlign: "center", ...HEAD }}>
+            {vista === "diario" ? (dia === hoy ? "Hoy" : nombreDia(dia)) : nombreMes(dia)}
+          </span>
+          <button onClick={() => setDia((d) => (vista === "diario" ? shiftDate(d, 1) : shiftMonth(d, 1)))} style={{ padding: 6, border: `1px solid ${COLORS.border}`, borderRadius: 6, color: COLORS.textMuted, background: "transparent", cursor: "pointer" }}>
+            <ChevronRight size={16} />
+          </button>
+          {vista === "diario" && <input type="date" value={dia} onChange={(e) => e.target.value && setDia(e.target.value)} style={{ ...inputStyle, width: "auto", colorScheme: "dark", padding: "6px 8px" }} />}
+          {dia !== hoy && (
+            <button onClick={() => setDia(hoy)} style={chip(false)}>
+              Volver a hoy
+            </button>
+          )}
+        </div>
       </div>
 
+      {/* Números */}
+      <div style={{ display: "flex", flexWrap: "wrap", gap: 10, marginBottom: 16 }}>
+        <Kpi label={vista === "diario" ? "Entró en el día" : "Entró en el mes"} value={fmt(ingresos)} tone={COLORS.income} sub={vista === "mensual" ? <Variacion actual={ingresos} anterior={ingresosAnt} /> : null} />
+        <Kpi label={vista === "diario" ? "Salió en el día" : "Salió en el mes"} value={fmt(egresos)} tone={COLORS.expense} sub={vista === "mensual" ? <Variacion actual={egresos} anterior={egresosAnt} invertir /> : null} />
+        <Kpi label="Balance" value={fmt(ingresos - egresos)} tone={ingresos - egresos >= 0 ? COLORS.income : COLORS.expense} />
+        <Kpi label="Te deben (facturas)" value={fmt(teDeben)} tone={COLORS.accent} sub={`${deudores} factura${deudores === 1 ? "" : "s"} con saldo`} />
+      </div>
+
+      {/* Caja por forma de pago y gastos por categoría */}
+      <div style={{ display: "flex", flexWrap: "wrap", gap: 12, marginBottom: 20 }}>
+        <div style={{ flex: 1, minWidth: 260, background: COLORS.panel, border: `1px solid ${COLORS.border}`, borderRadius: 10, padding: 14 }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 13, color: COLORS.text, marginBottom: 10, ...HEAD }}>
+            <Wallet size={15} /> Caja por forma de pago
+          </div>
+          {caja.map(({ fp, entra, sale }) => {
+            const Ico = ICONO_PAGO[fp];
+            return (
+              <div key={fp} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, padding: "6px 0", fontSize: 13, borderTop: `1px solid ${COLORS.border}` }}>
+                <span style={{ display: "flex", alignItems: "center", gap: 6, color: COLORS.text }}>
+                  <Ico size={14} color={COLORS.textMuted} /> {fp}
+                </span>
+                <span style={{ ...MONO, fontSize: 12, color: COLORS.textMuted }}>
+                  <span style={{ color: COLORS.income }}>+{fmt(entra)}</span> <span style={{ color: COLORS.expense }}>−{fmt(sale)}</span>{" "}
+                  <span style={{ color: COLORS.text }}>= {fmt(entra - sale)}</span>
+                </span>
+              </div>
+            );
+          })}
+          {sinForma.length > 0 && <div style={{ fontSize: 11, color: COLORS.textMuted, marginTop: 6 }}>{sinForma.length} movimiento(s) sin forma de pago indicada (cargados antes del cambio).</div>}
+        </div>
+
+        <div style={{ flex: 1, minWidth: 260, background: COLORS.panel, border: `1px solid ${COLORS.border}`, borderRadius: 10, padding: 14 }}>
+          <div style={{ fontSize: 13, color: COLORS.text, marginBottom: 10, ...HEAD }}>En qué se fue la plata</div>
+          {porCategoria.length === 0 ? (
+            <div style={{ fontSize: 13, color: COLORS.textMuted }}>No hay gastos en este período.</div>
+          ) : (
+            porCategoria.map(({ c, total }) => (
+              <div key={c} style={{ marginBottom: 8 }}>
+                <div style={{ display: "flex", justifyContent: "space-between", fontSize: 12, color: COLORS.text, marginBottom: 3 }}>
+                  <span>{c}</span>
+                  <span style={MONO}>{fmt(total)}</span>
+                </div>
+                <div style={{ height: 6, borderRadius: 3, background: COLORS.panelAlt }}>
+                  <div style={{ width: `${(total / maxCat) * 100}%`, height: "100%", borderRadius: 3, background: COLORS.expense }} />
+                </div>
+              </div>
+            ))
+          )}
+        </div>
+      </div>
+
+      {/* Formulario */}
+      <div style={{ fontSize: 13, color: COLORS.textMuted, marginBottom: 6, ...HEAD }}>Cargar movimiento</div>
+      <div style={{ background: COLORS.panel, border: `1px solid ${COLORS.border}`, borderRadius: 10, padding: 14, marginBottom: 20 }}>
+        {camposMovimiento(form, setForm)}
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, marginTop: 12, flexWrap: "wrap" }}>
+          <span style={{ fontSize: 11, color: COLORS.textMuted }}>Los cobros de facturas se cargan solos cuando registrás el pago en la factura.</span>
+          <button onClick={agregar} style={{ display: "flex", alignItems: "center", gap: 6, background: COLORS.accent, color: "#1A1204", border: "none", borderRadius: 6, padding: "9px 16px", fontSize: 14, cursor: "pointer", ...HEAD }}>
+            <Plus size={15} /> Registrar
+          </button>
+        </div>
+      </div>
+
+      {/* Búsqueda y filtros */}
+      <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginBottom: 10, alignItems: "center" }}>
+        <div style={{ position: "relative", flex: 1, minWidth: 180 }}>
+          <Search size={14} color={COLORS.textMuted} style={{ position: "absolute", left: 10, top: "50%", transform: "translateY(-50%)" }} />
+          <input value={busqueda} onChange={(e) => setBusqueda(e.target.value)} placeholder="Buscar movimiento" style={{ ...inputStyle, paddingLeft: 30 }} />
+        </div>
+        <select value={filtroTipo} onChange={(e) => setFiltroTipo(e.target.value)} style={{ ...inputStyle, width: "auto" }}>
+          <option value="todos">Todos</option>
+          <option value="ingreso">Solo ingresos</option>
+          <option value="egreso">Solo gastos</option>
+        </select>
+        <select value={filtroCat} onChange={(e) => setFiltroCat(e.target.value)} style={{ ...inputStyle, width: "auto" }}>
+          <option value="todas">Todas las categorías</option>
+          {[...CATEGORIAS.ingreso, ...CATEGORIAS.egreso].map((c) => (
+            <option key={c}>{c}</option>
+          ))}
+        </select>
+      </div>
+
+      {/* Lista */}
       {cargando ? (
         <div style={{ color: COLORS.textMuted, fontSize: 14 }}>Cargando...</div>
       ) : (
         <div style={{ borderRadius: 8, overflow: "hidden", border: `1px solid ${COLORS.border}` }}>
-          {enRango.length === 0 && (
+          {visibles.length === 0 && (
             <div style={{ padding: 24, textAlign: "center", color: COLORS.textMuted, background: COLORS.panel, fontSize: 14 }}>
-              Sin movimientos en este período
+              {enRango.length === 0 ? "No hay movimientos en este período" : "Ningún movimiento coincide con la búsqueda"}
             </div>
           )}
-          {enRango.map((m) =>
-            editandoId === m.id ? (
-              <div
-                key={m.id}
-                style={{ display: "flex", flexWrap: "wrap", gap: 6, alignItems: "center", padding: "12px 16px", background: COLORS.panelAlt, borderTop: `1px solid ${COLORS.border}` }}
-              >
-                <select value={editTipo} onChange={(e) => setEditTipo(e.target.value)} style={inputStyle}>
-                  <option value="ingreso">Ingreso</option>
-                  <option value="egreso">Egreso</option>
-                </select>
-                <input type="date" value={editFecha} onChange={(e) => setEditFecha(e.target.value)} style={{ ...inputStyle, colorScheme: "dark" }} />
-                <input value={editConcepto} onChange={(e) => setEditConcepto(e.target.value)} style={{ ...inputStyle, flex: 1, minWidth: 120 }} />
-                <input
-                  value={editMonto}
-                  onChange={(e) => setEditMonto(e.target.value)}
-                  type="number"
-                  inputMode="decimal"
-                  style={{ ...inputStyle, width: 110 }}
-                />
-                <button onClick={() => guardarEdicion(m.id)} style={{ background: COLORS.accent, color: "#1A1204", border: "none", borderRadius: 6, padding: 8 }}>
-                  <Check size={15} />
-                </button>
-                <button onClick={() => setEditandoId(null)} style={{ background: "transparent", color: COLORS.textMuted, border: `1px solid ${COLORS.border}`, borderRadius: 6, padding: 8 }}>
-                  <X size={15} />
-                </button>
-              </div>
-            ) : (
-              <div
-                key={m.id}
-                style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "12px 16px", background: COLORS.panel, borderTop: `1px solid ${COLORS.border}` }}
-              >
-                <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-                  {m.tipo === "ingreso" ? <ArrowUpRight size={15} color={COLORS.income} /> : <ArrowDownRight size={15} color={COLORS.expense} />}
+          {visibles.map((m, i) => {
+            const automatico = !!m.pago_id;
+            const doc = m.documento_id ? docPorId[m.documento_id] : null;
+            return (
+              <div key={m.id} style={{ padding: "12px 16px", background: COLORS.panel, borderTop: i ? `1px solid ${COLORS.border}` : "none" }}>
+                {editandoId === m.id ? (
                   <div>
-                    <div style={{ fontSize: 14, color: COLORS.text }}>{m.concepto}</div>
-                    <div style={{ fontSize: 11, color: COLORS.textMuted, ...MONO }}>{m.fecha}</div>
+                    {camposMovimiento(edit, setEdit)}
+                    <div style={{ display: "flex", gap: 8, marginTop: 10 }}>
+                      <button onClick={() => guardarEdicion(m.id)} style={btnChico("#1A1204", COLORS.accent)}>
+                        <Check size={14} /> Guardar
+                      </button>
+                      <button onClick={() => setEditandoId(null)} style={btnChico(COLORS.textMuted)}>
+                        <X size={14} /> Cancelar
+                      </button>
+                    </div>
                   </div>
-                </div>
-                <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-                  <div style={{ color: m.tipo === "ingreso" ? COLORS.income : COLORS.expense, ...MONO }}>
-                    {m.tipo === "ingreso" ? "+" : "-"}
-                    {fmt(m.monto)}
+                ) : (
+                  <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+                    <div style={{ flex: 1, minWidth: 0 }}>
+                      <div style={{ fontSize: 14, color: COLORS.text }}>{m.concepto}</div>
+                      <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginTop: 4, fontSize: 11, color: COLORS.textMuted }}>
+                        <span style={MONO}>{fmtFecha(m.fecha, true)}</span>
+                        {m.categoria && <span style={{ padding: "1px 6px", borderRadius: 4, background: COLORS.panelAlt }}>{m.categoria}</span>}
+                        {m.forma_pago && <span style={{ padding: "1px 6px", borderRadius: 4, background: COLORS.panelAlt }}>{m.forma_pago}</span>}
+                        {automatico && (
+                          <span style={{ display: "flex", alignItems: "center", gap: 3, padding: "1px 6px", borderRadius: 4, background: COLORS.incomeDim, color: COLORS.income }}>
+                            <Link2 size={10} /> Automático desde factura
+                          </span>
+                        )}
+                        {!automatico && doc && (
+                          <span style={{ display: "flex", alignItems: "center", gap: 3, padding: "1px 6px", borderRadius: 4, background: COLORS.accentDim, color: COLORS.accent }}>
+                            <Link2 size={10} /> {docLabel(doc)}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                    <div style={{ ...MONO, fontSize: 14, whiteSpace: "nowrap", color: m.tipo === "ingreso" ? COLORS.income : COLORS.expense }}>
+                      {m.tipo === "ingreso" ? "+" : "−"}
+                      {fmt(m.monto)}
+                    </div>
+                    {automatico ? (
+                      <span title="Se edita desde la factura" style={{ fontSize: 10, color: COLORS.textMuted, width: 56, textAlign: "center" }}>
+                        se edita en la factura
+                      </span>
+                    ) : borrandoId === m.id ? (
+                      <div style={{ display: "flex", gap: 4 }}>
+                        <button onClick={() => borrar(m.id)} style={btnChico("#fff", COLORS.expense)}>
+                          Borrar
+                        </button>
+                        <button onClick={() => setBorrandoId(null)} style={btnChico(COLORS.textMuted)}>
+                          No
+                        </button>
+                      </div>
+                    ) : (
+                      <div style={{ display: "flex", gap: 2 }}>
+                        <button onClick={() => empezarEdicion(m)} title="Editar" style={{ background: "transparent", border: "none", color: COLORS.textMuted, padding: 4, cursor: "pointer" }}>
+                          <Pencil size={14} />
+                        </button>
+                        <button onClick={() => setBorrandoId(m.id)} title="Borrar" style={{ background: "transparent", border: "none", color: COLORS.expense, padding: 4, cursor: "pointer" }}>
+                          <Trash2 size={14} />
+                        </button>
+                      </div>
+                    )}
                   </div>
-                  <button onClick={() => empezarEdicion(m)} style={{ background: "transparent", border: "none", color: COLORS.textMuted, padding: 4 }}>
-                    <Pencil size={14} />
-                  </button>
-                  <button onClick={() => borrarMovimiento(m.id)} style={{ background: "transparent", border: "none", color: COLORS.expense, padding: 4 }}>
-                    <Trash2 size={14} />
-                  </button>
-                </div>
+                )}
               </div>
-            )
-          )}
+            );
+          })}
         </div>
       )}
     </Shell>

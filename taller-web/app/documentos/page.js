@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { Plus, FileText, Trash2, Printer, ArrowLeft, ArrowRightLeft, Check } from "lucide-react";
 import { supabase } from "../../lib/supabaseClient";
-import { COLORS, HEAD, MONO, fmt, hoyLocal, nombreAuto } from "../../lib/theme";
+import { COLORS, HEAD, MONO, fmt, hoyLocal, nombreAuto, FORMAS_PAGO, parseMonto } from "../../lib/theme";
 import Shell from "../../components/Shell";
 
 function totalDoc(doc) {
@@ -380,12 +380,25 @@ function DocumentoPapel({ doc, onClose, onCambio }) {
 
   const [nuevoMonto, setNuevoMonto] = useState("");
   const [nuevaFecha, setNuevaFecha] = useState(hoyLocal());
+  const [nuevaForma, setNuevaForma] = useState("Efectivo");
   const [convirtiendo, setConvirtiendo] = useState(false);
+  const [gastos, setGastos] = useState([]);
+
+  useEffect(() => {
+    supabase
+      .from("movimientos")
+      .select("*")
+      .eq("documento_id", doc.id)
+      .eq("tipo", "egreso")
+      .order("fecha")
+      .then(({ data }) => setGastos(data || []));
+  }, [doc.id]);
+  const costos = gastos.reduce((a, g) => a + Number(g.monto), 0);
 
   const agregarPago = async () => {
-    const val = Number(nuevoMonto);
+    const val = parseMonto(nuevoMonto);
     if (!val || val <= 0) return;
-    const { error } = await supabase.from("pagos").insert({ documento_id: doc.id, fecha: nuevaFecha, monto: val });
+    const { error } = await supabase.from("pagos").insert({ documento_id: doc.id, fecha: nuevaFecha, monto: val, forma_pago: nuevaForma });
     if (!error) {
       setNuevoMonto("");
       onCambio();
@@ -395,7 +408,8 @@ function DocumentoPapel({ doc, onClose, onCambio }) {
   };
 
   const editarPago = async (id, monto) => {
-        const { error } = await supabase.from("pagos").update({ monto: Math.max(0, Number(monto) || 0) }).eq("id", id);
+    const val = parseMonto(monto);
+    const { error } = await supabase.from("pagos").update({ monto: Math.max(0, val || 0) }).eq("id", id);
     if (!error) onCambio();
   };
 
@@ -471,10 +485,22 @@ function DocumentoPapel({ doc, onClose, onCambio }) {
                       <input
                         defaultValue={p.monto}
                         onBlur={(e) => editarPago(p.id, e.target.value)}
-                        type="number"
                         inputMode="decimal"
                         style={{ flex: 1, padding: "6px 8px", borderRadius: 6, fontSize: 14, background: "#F4F1EA", border: "1px solid #D8D3C4", color: "#2C2C2A" }}
                       />
+                      <select
+                        value={p.forma_pago || ""}
+                        onChange={async (e) => {
+                          await supabase.from("pagos").update({ forma_pago: e.target.value || null }).eq("id", p.id);
+                          onCambio();
+                        }}
+                        style={{ padding: "6px 4px", borderRadius: 6, fontSize: 12, background: "#F4F1EA", border: "1px solid #D8D3C4", color: "#2C2C2A" }}
+                      >
+                        <option value="">Forma de pago</option>
+                        {FORMAS_PAGO.map((f) => (
+                          <option key={f}>{f}</option>
+                        ))}
+                      </select>
                       <button className="no-print" onClick={() => eliminarPago(p.id)} style={{ background: "transparent", border: "none", color: COLORS.expense }}>
                         <Trash2 size={14} />
                       </button>
@@ -488,7 +514,7 @@ function DocumentoPapel({ doc, onClose, onCambio }) {
                 <span>Restante: {fmt(restante)}</span>
               </div>
 
-              <div className="no-print" style={{ display: "flex", gap: 8 }}>
+              <div className="no-print" style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
                 <input
                   value={nuevaFecha}
                   onChange={(e) => setNuevaFecha(e.target.value)}
@@ -498,11 +524,15 @@ function DocumentoPapel({ doc, onClose, onCambio }) {
                 <input
                   value={nuevoMonto}
                   onChange={(e) => setNuevoMonto(e.target.value)}
-                  type="number"
                   inputMode="decimal"
                   placeholder="Nuevo pago"
-                  style={{ flex: 1, padding: "8px 10px", borderRadius: 6, fontSize: 14, background: "#F4F1EA", border: "1px solid #D8D3C4", color: "#2C2C2A" }}
+                  style={{ flex: 1, minWidth: 90, padding: "8px 10px", borderRadius: 6, fontSize: 14, background: "#F4F1EA", border: "1px solid #D8D3C4", color: "#2C2C2A" }}
                 />
+                <select value={nuevaForma} onChange={(e) => setNuevaForma(e.target.value)} style={{ padding: "8px 6px", borderRadius: 6, fontSize: 13, background: "#F4F1EA", border: "1px solid #D8D3C4", color: "#2C2C2A" }}>
+                  {FORMAS_PAGO.map((f) => (
+                    <option key={f}>{f}</option>
+                  ))}
+                </select>
                 <button onClick={agregarPago} style={{ padding: "8px 12px", borderRadius: 6, background: "#2C2C2A", color: "#F4F1EA", border: "none" }}>
                   <Plus size={15} />
                 </button>
@@ -513,6 +543,29 @@ function DocumentoPapel({ doc, onClose, onCambio }) {
               Los pagos solo se registran sobre facturas. Convertí este presupuesto a factura para empezar a recibir pagos.
             </div>
           )}
+
+          <div className="no-print" style={{ borderRadius: 6, padding: 12, marginTop: 8, background: "#E9E4D6", fontSize: 13, color: "#2C2C2A" }}>
+            <div style={{ fontSize: 14, marginBottom: 6, ...HEAD }}>Gastos de este trabajo (solo para vos, no se imprime)</div>
+            {gastos.length === 0 ? (
+              <div style={{ fontSize: 12, color: "#5F5E5A" }}>
+                No hay gastos vinculados. En Ingresos y egresos, al cargar un gasto (por ejemplo un repuesto), elegí este trabajo en "Gasto de un trabajo".
+              </div>
+            ) : (
+              gastos.map((g) => (
+                <div key={g.id} style={{ display: "flex", justifyContent: "space-between", fontSize: 12, padding: "3px 0" }}>
+                  <span>
+                    {g.concepto} <span style={{ color: "#8B8A80" }}>· {g.categoria || "Gasto"}</span>
+                  </span>
+                  <span style={MONO}>{fmt(g.monto)}</span>
+                </div>
+              ))
+            )}
+            <div style={{ display: "flex", justifyContent: "space-between", borderTop: "1px solid #D8D3C4", marginTop: 6, paddingTop: 6, fontSize: 12 }}>
+              <span>Total del trabajo: {fmt(total)}</span>
+              <span>Costos: {fmt(costos)}</span>
+              <span style={{ fontWeight: 600, color: total - costos >= 0 ? "#2F7A45" : "#A33A2E" }}>Ganancia: {fmt(total - costos)}</span>
+            </div>
+          </div>
           <div className="no-print" style={{ display: "flex", gap: 8, marginTop: 16 }}>
             <button
               onClick={() => window.print()}
