@@ -50,6 +50,7 @@ export default function AutosPage() {
       setMarca("");
       setModelo("");
       setAnio("");
+      setEstadoNuevo("En taller");
       cargar();
     } else {
       alert("Error al guardar: " + error.message);
