@@ -2,7 +2,7 @@
 import { useEffect, useState } from "react";
 import { Plus, Phone, Search, ChevronRight, ArrowLeft, Car, FileText, CalendarClock } from "lucide-react";
 import { supabase } from "../../lib/supabaseClient";
-import { COLORS, HEAD, MONO, fmt } from "../../lib/theme";
+import { COLORS, HEAD, MONO, fmt, hoyLocal } from "../../lib/theme";
 import Shell from "../../components/Shell";
 
 export default function ClientesPage() {
@@ -196,7 +196,7 @@ function FichaCliente({ cliente, onVolver }) {
       const [a, d, t] = await Promise.all([
         supabase.from("autos").select("*").eq("cliente_id", cliente.id),
         supabase.from("documentos").select("*, documento_items(*), pagos(*)").eq("cliente_id", cliente.id).order("fecha", { ascending: false }),
-        supabase.from("turnos").select("*").eq("cliente_id", cliente.id).order("fecha", { ascending: false }),
+        supabase.from("turnos").select("*").eq("cliente_id", cliente.id).order("fecha", { ascending: false }).order("hora", { ascending: false }),
       ]);
       setAutos(a.data || []);
       setDocs(d.data || []);
@@ -206,6 +206,10 @@ function FichaCliente({ cliente, onVolver }) {
     cargar();
   }, [cliente.id]);
 
+  const hoyStr = hoyLocal();
+  const visitas = turnos.filter((t) => t.llegado);
+  const proximos = turnos.filter((t) => !t.llegado && t.fecha >= hoyStr).reverse();
+  const ultimaVisita = visitas[0]?.fecha || null;
   const facturas = docs.filter((d) => d.tipo === "factura");
   const totalFacturado = facturas.reduce((a, d) => a + totalDoc(d), 0);
   const deuda = facturas.reduce((a, d) => a + Math.max(0, totalDoc(d) - montoPagado(d)), 0);
@@ -233,6 +237,10 @@ function FichaCliente({ cliente, onVolver }) {
           <div>
             <div style={{ color: COLORS.textMuted }}>Total facturado</div>
             <div style={{ color: COLORS.income, fontSize: 16, ...MONO }}>{fmt(totalFacturado)}</div>
+          </div>
+          <div>
+            <div style={{ color: COLORS.textMuted }}>Última visita</div>
+            <div style={{ color: COLORS.text, fontSize: 16, ...MONO }}>{ultimaVisita ? hace(ultimaVisita, hoyStr) : "—"}</div>
           </div>
           <div>
             <div style={{ color: COLORS.textMuted }}>Debe</div>
@@ -315,16 +323,35 @@ function FichaCliente({ cliente, onVolver }) {
             )}
           </Seccion>
 
-          <Seccion icon={CalendarClock} titulo="Turnos">
-            {turnos.length === 0 ? (
-              <Vacio texto="No tiene turnos registrados." />
-            ) : (
+          {proximos.length > 0 && (
+            <Seccion icon={CalendarClock} titulo="Próximo turno">
               <div style={{ ...card, overflow: "hidden" }}>
-                {turnos.map((t, i) => (
+                {proximos.map((t, i) => (
                   <div key={t.id} style={{ display: "flex", justifyContent: "space-between", gap: 8, padding: "10px 16px", borderTop: i ? `1px solid ${COLORS.border}` : "none", fontSize: 13, color: COLORS.text }}>
                     <span>{t.servicio || "Turno"}{t.auto_label ? ` · ${t.auto_label}` : ""}</span>
-                    <span style={{ color: COLORS.textMuted, ...MONO }}>
+                    <span style={{ color: COLORS.accent, ...MONO }}>
                       {fmtFecha(t.fecha)} {t.hora ? String(t.hora).slice(0, 5) : ""}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </Seccion>
+          )}
+
+          <Seccion icon={CalendarClock} titulo="Visitas al taller (turnos a los que vino)">
+            {visitas.length === 0 ? (
+              <Vacio texto="Todavía no hay visitas registradas. Se registran cuando tocás &quot;Llegó&quot; en un turno." />
+            ) : (
+              <div style={{ ...card, overflow: "hidden" }}>
+                {visitas.map((t, i) => (
+                  <div key={t.id} style={{ display: "flex", justifyContent: "space-between", gap: 8, padding: "10px 16px", borderTop: i ? `1px solid ${COLORS.border}` : "none", fontSize: 13, color: COLORS.text }}>
+                    <span>
+                      {t.servicio || "Turno"}
+                      {t.auto_label ? <span style={{ color: COLORS.textMuted }}> · {t.auto_label}</span> : null}
+                    </span>
+                    <span style={{ textAlign: "right", whiteSpace: "nowrap" }}>
+                      <span style={{ color: COLORS.text, ...MONO }}>{fmtFecha(t.fecha)}</span>
+                      <span style={{ display: "block", fontSize: 11, color: COLORS.textMuted }}>{hace(t.fecha, hoyStr)}</span>
                     </span>
                   </div>
                 ))}
@@ -335,4 +362,18 @@ function FichaCliente({ cliente, onVolver }) {
       )}
     </div>
   );
+}
+
+// "hace 3 días", "hace 2 meses", etc.
+function hace(fecha, hoy) {
+  const a = new Date(fecha + "T00:00:00");
+  const b = new Date(hoy + "T00:00:00");
+  const dias = Math.round((b - a) / 86400000);
+  if (dias <= 0) return "hoy";
+  if (dias === 1) return "ayer";
+  if (dias < 30) return `hace ${dias} días`;
+  const meses = Math.floor(dias / 30);
+  if (meses < 12) return meses === 1 ? "hace 1 mes" : `hace ${meses} meses`;
+  const anios = Math.floor(meses / 12);
+  return anios === 1 ? "hace 1 año" : `hace ${anios} años`;
 }

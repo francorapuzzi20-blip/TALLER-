@@ -147,7 +147,8 @@ export default function Dashboard() {
               turnos.map((t, i) => (
                 <div key={t.id} style={{ display: "flex", justifyContent: "space-between", gap: 8, padding: "10px 14px", borderTop: i ? `1px solid ${COLORS.border}` : "none", fontSize: 13, color: COLORS.text }}>
                   <span>
-                    <span style={{ color: COLORS.accent, ...MONO }}>{String(t.hora || "").slice(0, 5)}</span> · {t.cliente_nombre}
+                    <span style={{ color: t.llegado ? COLORS.income : COLORS.accent, ...MONO }}>{String(t.hora || "").slice(0, 5)}</span> · {t.cliente_nombre}
+                    {t.llegado ? <span style={{ color: COLORS.income }}> · llegó</span> : null}
                     {t.auto_label ? <span style={{ color: COLORS.textMuted }}> · {t.auto_label}</span> : null}
                   </span>
                   <span style={{ color: COLORS.textMuted }}>{t.servicio}</span>
