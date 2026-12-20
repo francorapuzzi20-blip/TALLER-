@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
-import { Plus, Phone, ChevronRight, ArrowLeft, Car, FileText, CalendarClock } from "lucide-react";
+import { Plus, Phone, Search, ChevronRight, ArrowLeft, Car, FileText, CalendarClock } from "lucide-react";
 import { supabase } from "../../lib/supabaseClient";
 import { COLORS, HEAD, MONO, fmt } from "../../lib/theme";
 import Shell from "../../components/Shell";
@@ -11,11 +11,15 @@ export default function ClientesPage() {
   const [telefono, setTelefono] = useState("");
   const [cargando, setCargando] = useState(true);
   const [clienteAbierto, setClienteAbierto] = useState(null);
+  const [autosTodos, setAutosTodos] = useState([]);
+  const [busqueda, setBusqueda] = useState("");
 
   const cargar = async () => {
     setCargando(true);
     const { data, error } = await supabase.from("clientes").select("*").order("created_at", { ascending: false });
     if (!error) setClientes(data || []);
+    const { data: autosData } = await supabase.from("autos").select("cliente_id, placa, marca, modelo");
+    setAutosTodos(autosData || []);
     setCargando(false);
   };
 
@@ -45,6 +49,22 @@ export default function ClientesPage() {
     outline: "none",
   };
 
+  const norm = (t) => String(t || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+  const soloDigitos = (t) => String(t || "").replace(/\D/g, "");
+  const sinEspacios = (t) => norm(t).replace(/[\s-]/g, "");
+  const q = busqueda.trim();
+  const clientesFiltrados = !q
+    ? clientes
+    : clientes.filter((c) => {
+        const autosC = autosTodos.filter((a) => a.cliente_id === c.id);
+        if (norm(c.nombre).includes(norm(q))) return true;
+        const dq = soloDigitos(q);
+        if (dq.length >= 3 && soloDigitos(c.telefono).includes(dq)) return true;
+        const pq = sinEspacios(q);
+        return autosC.some((a) => sinEspacios(a.placa).includes(pq) || norm(`${a.marca} ${a.modelo}`).includes(norm(q)));
+      });
+  const patentesDe = (c) => autosTodos.filter((a) => a.cliente_id === c.id && a.placa).map((a) => a.placa);
+
   if (clienteAbierto) {
     return (
       <Shell title={clienteAbierto.nombre}>
@@ -55,7 +75,8 @@ export default function ClientesPage() {
 
   return (
     <Shell title="Clientes">
-      <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginBottom: 16 }}>
+      <div style={{ fontSize: 13, color: COLORS.textMuted, marginBottom: 6, ...HEAD }}>Agregar cliente nuevo</div>
+      <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginBottom: 20 }}>
         <input value={nombre} onChange={(e) => setNombre(e.target.value)} placeholder="Nombre" style={{ ...inputStyle, flex: 1, minWidth: 140 }} />
         <input value={telefono} onChange={(e) => setTelefono(e.target.value)} placeholder="Teléfono" style={{ ...inputStyle, flex: 1, minWidth: 140 }} />
         <button
@@ -66,22 +87,48 @@ export default function ClientesPage() {
         </button>
       </div>
 
+      <div style={{ fontSize: 13, color: COLORS.textMuted, marginBottom: 6, ...HEAD }}>Buscar cliente</div>
+      <div style={{ position: "relative", marginBottom: 12 }}>
+        <Search size={15} color={COLORS.textMuted} style={{ position: "absolute", left: 12, top: "50%", transform: "translateY(-50%)" }} />
+        <input
+          value={busqueda}
+          onChange={(e) => setBusqueda(e.target.value)}
+          placeholder="Buscar por nombre, teléfono o patente"
+          style={{ ...inputStyle, width: "100%", paddingLeft: 34, boxSizing: "border-box" }}
+        />
+      </div>
+      {q && !cargando && (
+        <div style={{ fontSize: 12, color: COLORS.textMuted, marginBottom: 8 }}>
+          {clientesFiltrados.length} resultado{clientesFiltrados.length === 1 ? "" : "s"}
+        </div>
+      )}
+
       {cargando ? (
         <div style={{ color: COLORS.textMuted, fontSize: 14 }}>Cargando...</div>
       ) : (
         <div style={{ borderRadius: 8, overflow: "hidden", border: `1px solid ${COLORS.border}` }}>
+          {clientes.length > 0 && clientesFiltrados.length === 0 && (
+            <div style={{ padding: 24, textAlign: "center", color: COLORS.textMuted, background: COLORS.panel, fontSize: 14 }}>
+              No se encontró ningún cliente con "{q}"
+            </div>
+          )}
           {clientes.length === 0 && (
             <div style={{ padding: 24, textAlign: "center", color: COLORS.textMuted, background: COLORS.panel, fontSize: 14 }}>
               Todavía no hay clientes
             </div>
           )}
-          {clientes.map((c) => (
+          {clientesFiltrados.map((c) => (
             <button
               key={c.id}
               onClick={() => setClienteAbierto(c)}
               style={{ width: "100%", textAlign: "left", cursor: "pointer", display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, padding: "12px 16px", background: COLORS.panel, border: "none", borderTop: `1px solid ${COLORS.border}` }}
             >
-              <div style={{ fontSize: 14, color: COLORS.text }}>{c.nombre}</div>
+              <div>
+                <div style={{ fontSize: 14, color: COLORS.text }}>{c.nombre}</div>
+                {patentesDe(c).length > 0 && (
+                  <div style={{ fontSize: 11, color: COLORS.textMuted, ...MONO }}>{patentesDe(c).join(" · ")}</div>
+                )}
+              </div>
               <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
                 {c.telefono && (
                   <span style={{ display: "flex", alignItems: "center", gap: 4, fontSize: 12, color: COLORS.textMuted }}>
@@ -213,9 +260,9 @@ function FichaCliente({ cliente, onVolver }) {
                         style={{ width: "100%", textAlign: "left", cursor: "pointer", background: "transparent", border: "none", padding: "12px 16px", display: "flex", justifyContent: "space-between", gap: 8 }}
                       >
                         <div>
-                          <div style={{ fontSize: 14, color: COLORS.text }}>{d.auto_label || "Sin auto"}</div>
+                          <div style={{ fontSize: 14, color: COLORS.text }}>{(d.tipo === "factura" ? "Factura" : "Presupuesto") + " del " + fmtFecha(d.fecha)}</div>
                           <div style={{ fontSize: 12, color: COLORS.textMuted, ...MONO }}>
-                            {fmtFecha(d.fecha)} · {d.tipo}
+                            {d.auto_label || "Sin auto"} · {open ? "tocá para cerrar" : "tocá para ver el detalle"}
                           </div>
                         </div>
                         <div style={{ textAlign: "right" }}>
