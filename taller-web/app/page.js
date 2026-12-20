@@ -8,12 +8,12 @@ import Shell from "../components/Shell";
 
 const card = { background: COLORS.panel, border: `1px solid ${COLORS.border}`, borderRadius: 12, boxShadow: "0 2px 10px rgba(0,0,0,0.2)" };
 
-function Numero({ icon: Icon, label, value, color, href }) {
+function Numero({ icon: Icon, label, value, color, href, ancho = 115 }) {
   const contenido = (
     <div
       style={{
         flex: 1,
-        minWidth: 115,
+        minWidth: ancho,
         padding: "14px 16px",
         borderRadius: 12,
         cursor: href ? "pointer" : "default",
@@ -28,11 +28,11 @@ function Numero({ icon: Icon, label, value, color, href }) {
           <Icon size={16} color={color} />
         </span>
       </div>
-      <div style={{ fontSize: 28, fontWeight: 600, color, ...MONO }}>{value}</div>
+      <div style={{ fontSize: "clamp(20px, 6vw, 28px)", fontWeight: 600, color, whiteSpace: "nowrap", ...MONO }}>{value}</div>
     </div>
   );
   return href ? (
-    <Link href={href} style={{ flex: 1, minWidth: 115, display: "flex" }}>
+    <Link href={href} style={{ flex: 1, minWidth: ancho, display: "flex" }}>
       {contenido}
     </Link>
   ) : (
@@ -127,9 +127,9 @@ export default function Dashboard() {
 
           <div style={{ fontSize: 12, letterSpacing: 1, color: COLORS.textMuted, margin: "12px 0 8px", textTransform: "uppercase", ...HEAD }}>Plata de hoy</div>
           <div style={{ display: "flex", flexWrap: "wrap", gap: 12, marginBottom: 24 }}>
-            <Numero icon={TrendingUp} label="Ingresó hoy" value={fmt(ingresos)} color={COLORS.income} href="/movimientos" />
-            <Numero icon={TrendingDown} label="Gastado hoy" value={fmt(egresos)} color={COLORS.expense} href="/movimientos" />
-            <Numero icon={Wallet} label="Balance del día" value={fmt(balance)} color={balance >= 0 ? COLORS.income : COLORS.expense} />
+            <Numero icon={TrendingUp} label="Ingresó hoy" ancho={220} value={fmt(ingresos)} color={COLORS.income} href="/movimientos" />
+            <Numero icon={TrendingDown} label="Gastado hoy" ancho={220} value={fmt(egresos)} color={COLORS.expense} href="/movimientos" />
+            <Numero icon={Wallet} label="Balance del día" ancho={220} value={fmt(balance)} color={balance >= 0 ? COLORS.income : COLORS.expense} />
           </div>
 
           <div style={{ display: "flex", flexWrap: "wrap", gap: 16, marginBottom: 24 }}>
