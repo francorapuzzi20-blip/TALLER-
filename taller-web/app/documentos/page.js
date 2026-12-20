@@ -6,13 +6,7 @@ import { supabase } from "../../lib/supabaseClient";
 import { COLORS, HEAD, MONO, fmt, hoyLocal, nombreAuto, FORMAS_PAGO, parseMonto } from "../../lib/theme";
 import Shell from "../../components/Shell";
 
-function totalDoc(doc) {
-  return (doc.documento_items || []).reduce((a, it) => a + Number(it.cantidad) * Number(it.precio_unitario), 0);
-}
-
-function montoPagado(doc) {
-  return (doc.pagos || []).reduce((a, p) => a + Number(p.monto), 0);
-}
+import { totalDoc, montoPagado, esAceptado, saldo, estadoDoc } from "../../lib/docs";
 
 function fmtFecha(f) {
   if (!f) return "";
@@ -29,12 +23,7 @@ function estadoPago(doc) {
 }
 
 function PagoPill({ doc }) {
-  const map = {
-    no_pagado: { bg: "#2C1E1C", fg: COLORS.expense, label: "No pagado" },
-    parcial: { bg: COLORS.accentDim, fg: COLORS.accent, label: "Pago parcial" },
-    pagado: { bg: "#1E2A22", fg: COLORS.income, label: "Pagado" },
-  };
-  const c = doc.tipo === "factura" ? map[estadoPago(doc)] : { bg: "#20262B", fg: COLORS.steel, label: "Presupuesto" };
+  const c = estadoDoc(doc);
   return (
         <span style={{ fontSize: 11, padding: "4px 8px", borderRadius: 5, background: c.bg, color: c.fg, ...HEAD }}>
       {c.label}
@@ -60,6 +49,7 @@ export default function DocumentosPage() {
   const [vista, setVista] = useState("lista");
   const [filtro, setFiltro] = useState("todos");
   const [docAbierto, setDocAbierto] = useState(null);
+  const [busqueda, setBusqueda] = useState("");
 
   const cargar = async () => {
     setCargando(true);
@@ -88,13 +78,21 @@ export default function DocumentosPage() {
     await cargar();
   };
 
-  const deudores = documentos.filter((d) => d.tipo === "factura" && estadoPago(d) !== "pagado");
-  const deudaTotal = deudores.reduce((a, d) => a + (totalDoc(d) - montoPagado(d)), 0);
-  const listaVisible = filtro === "deudores" ? deudores : documentos;
+  const deudores = documentos.filter((d) => saldo(d) > 0);
+  const deudaTotal = deudores.reduce((a, d) => a + saldo(d), 0);
+  const normal = (t) => String(t || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+  const q = normal(busqueda.trim());
+  const qs = q.replace(/\s/g, "");
+  const coincide = (d) => {
+    if (!q) return true;
+    const t = normal(`${d.cliente_nombre} ${d.auto_label} ${fmtFecha(d.fecha)} ${(d.documento_items || []).map((i) => i.descripcion).join(" ")}`);
+    return t.includes(q) || t.replace(/\s/g, "").includes(qs);
+  };
+  const listaVisible = (filtro === "deudores" ? deudores : filtro === "sin_aceptar" ? documentos.filter((d) => !esAceptado(d)) : documentos).filter(coincide);
 
   if (vista === "nuevo") {
     return (
-      <Shell title="Nuevo presupuesto / factura">
+      <Shell title="Nuevo presupuesto">
         <NuevoDocumento
           clientes={clientes}
           autos={autos}
@@ -109,17 +107,24 @@ export default function DocumentosPage() {
   }
 
   return (
-    <Shell title="Presupuestos y facturas">
+    <Shell title="Presupuestos">
       <button
         onClick={() => setVista("nuevo")}
         style={{ display: "flex", alignItems: "center", gap: 6, background: COLORS.accent, color: "#1A1204", border: "none", borderRadius: 6, padding: "10px 16px", fontSize: 14, marginBottom: 16, ...HEAD }}
       >
-        <Plus size={16} /> Nuevo presupuesto / factura
+        <Plus size={16} /> Nuevo presupuesto
       </button>
-      <div style={{ display: "flex", gap: 8, marginBottom: 12 }}>
+      <input
+        value={busqueda}
+        onChange={(e) => setBusqueda(e.target.value)}
+        placeholder="Buscar por cliente, patente, modelo, trabajo o fecha (ej: 20/12)"
+        style={{ ...inputStyle, width: "100%", boxSizing: "border-box", marginBottom: 10 }}
+      />
+      <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginBottom: 12 }}>
         {[
-          { id: "todos", label: "Todos" },
-          { id: "deudores", label: `Deudores (${deudores.length})` },
+          { id: "todos", label: `Todos (${documentos.length})` },
+          { id: "sin_aceptar", label: `Sin aceptar (${documentos.filter((d) => !esAceptado(d)).length})` },
+          { id: "deudores", label: `Deben (${deudores.length})` },
         ].map((f) => (
           <button
             key={f.id}
@@ -154,7 +159,7 @@ export default function DocumentosPage() {
         <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
           {listaVisible.length === 0 && (
             <div style={{ padding: 24, textAlign: "center", color: COLORS.textMuted, background: COLORS.panel, border: `1px solid ${COLORS.border}`, borderRadius: 8, fontSize: 14 }}>
-              {filtro === "deudores" ? "No hay facturas pendientes de pago" : "Todavía no hay presupuestos ni facturas"}
+              {q ? `Ningún presupuesto coincide con "${busqueda}"` : filtro === "deudores" ? "Nadie te debe nada" : "Todavía no hay presupuestos"}
             </div>
           )}
           {listaVisible.map((doc) => (
@@ -164,13 +169,13 @@ export default function DocumentosPage() {
               style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "12px 16px", borderRadius: 8, background: COLORS.panel, border: `1px solid ${COLORS.border}`, textAlign: "left" }}
             >
               <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-                <FileText size={16} color={doc.tipo === "factura" ? COLORS.income : COLORS.steel} />
+                <FileText size={16} color={esAceptado(doc) ? COLORS.income : COLORS.steel} />
                 <div>
                   <div style={{ fontSize: 14, color: COLORS.text }}>
                     {doc.cliente_nombre} <span style={{ color: COLORS.textMuted }}>· {doc.auto_label}</span>
                   </div>
                   <div style={{ fontSize: 11, color: COLORS.textMuted, ...MONO }}>
-                    {fmtFecha(doc.fecha)} · {doc.tipo}
+                    {fmtFecha(doc.fecha)}
                   </div>
                 </div>
               </div>
@@ -197,7 +202,7 @@ export default function DocumentosPage() {
 }
 
 function NuevoDocumento({ clientes, autos, onCancel, onGuardado }) {
-  const [tipo, setTipo] = useState("presupuesto");
+  const tipo = "presupuesto";
   const [clienteId, setClienteId] = useState(clientes[0]?.id || "");
   const [autoId, setAutoId] = useState("");
   const [items, setItems] = useState([]);
@@ -273,26 +278,6 @@ function NuevoDocumento({ clientes, autos, onCancel, onGuardado }) {
         <ArrowLeft size={15} /> Volver
       </button>
 
-      <div style={{ display: "flex", gap: 8, marginBottom: 16 }}>
-        {["presupuesto", "factura"].map((t) => (
-          <button
-            key={t}
-            onClick={() => setTipo(t)}
-            style={{
-              padding: "8px 14px",
-              borderRadius: 6,
-              fontSize: 14,
-              textTransform: "capitalize",
-              background: tipo === t ? COLORS.accentDim : "transparent",
-                            color: tipo === t ? COLORS.accent : COLORS.textMuted,
-              border: `1px solid ${tipo === t ? COLORS.accent : COLORS.border}`,
-              ...HEAD,
-            }}
-          >
-            {t}
-          </button>
-        ))}
-      </div>
 
       <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginBottom: 16 }}>
         <select
@@ -437,7 +422,7 @@ function DocumentoPapel({ doc, onClose, onCambio }) {
 
   const convertirAFactura = async () => {
     setConvirtiendo(true);
-    const { error } = await supabase.from("documentos").update({ tipo: "factura", estado: "pendiente" }).eq("id", doc.id);
+    const { error } = await supabase.from("documentos").update({ estado: "aceptado" }).eq("id", doc.id);
     setConvirtiendo(false);
     if (!error) onCambio();
     else alert("Error al convertir: " + error.message);
@@ -447,7 +432,7 @@ function DocumentoPapel({ doc, onClose, onCambio }) {
     <div className="print-portal" style={{ position: "fixed", inset: 0, zIndex: 10, display: "flex", alignItems: "flex-start", justifyContent: "center", padding: 12, overflowY: "auto", background: "rgba(0,0,0,0.6)" }}>
       <div className="print-area" style={{ width: "100%", maxWidth: 480, borderRadius: 8, overflow: "hidden", background: "#F4F1EA" }}>
         <div className="no-print" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "12px 20px", borderBottom: "1px solid #D8D3C4" }}>
-          <div style={{ fontSize: 14, color: "#2C2C2A", ...HEAD }}>{doc.tipo === "presupuesto" ? "Presupuesto" : "Factura"}</div>
+          <div style={{ fontSize: 14, color: "#2C2C2A", ...HEAD }}>Presupuesto</div>
           <button onClick={onClose} style={{ background: "transparent", border: "none", color: "#5F5E5A", fontSize: 14 }}>
             Cerrar
           </button>
@@ -487,7 +472,7 @@ function DocumentoPapel({ doc, onClose, onCambio }) {
             <span style={{ ...MONO }}>{fmt(total)}</span>
           </div>
 
-          {doc.tipo === "factura" ? (
+          {esAceptado(doc) ? (
             <div className="no-print" style={{ borderRadius: 6, padding: 12, marginBottom: 4, background: "#E9E4D6" }}>
               <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 8 }}>
                 <span style={{ fontSize: 14, color: "#2C2C2A", ...HEAD }}>Pagos recibidos</span>
@@ -557,7 +542,10 @@ function DocumentoPapel({ doc, onClose, onCambio }) {
             </div>
           ) : (
             <div className="no-print" style={{ borderRadius: 6, padding: 12, marginBottom: 4, background: "#E9E4D6", fontSize: 12, color: "#5F5E5A" }}>
-              Los pagos solo se registran sobre facturas. Convertí este presupuesto a factura para empezar a recibir pagos.
+              <div style={{ marginBottom: 8 }}>Este presupuesto todavía no fue aceptado, así que no cuenta como deuda. Cuando el cliente lo apruebe, tocá el botón y vas a poder cargar los pagos.</div>
+              <button onClick={convertirAFactura} disabled={convirtiendo} style={{ display: "flex", alignItems: "center", gap: 6, padding: "8px 12px", borderRadius: 6, background: COLORS.accent, color: "#1A1204", border: "none", fontSize: 13, ...HEAD }}>
+                <Check size={14} /> {convirtiendo ? "Guardando..." : "El cliente aceptó el presupuesto"}
+              </button>
             </div>
           )}
 
@@ -590,7 +578,7 @@ function DocumentoPapel({ doc, onClose, onCambio }) {
             >
               <Printer size={15} /> Imprimir / Guardar PDF
             </button>
-            {doc.tipo === "presupuesto" && (
+            {false && (
               <button
                 onClick={convertirAFactura}
                 disabled={convirtiendo}
@@ -604,7 +592,7 @@ function DocumentoPapel({ doc, onClose, onCambio }) {
             {confirmarBorrado ? (
               <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 8, fontSize: 13, color: "#A33A2E" }}>
                 <span>
-                  ¿Borrar {doc.tipo === "factura" ? "esta factura" : "este presupuesto"}?{doc.tipo === "factura" && (doc.pagos || []).length > 0 ? " También se borran sus pagos y los ingresos que generaron." : ""} No se puede deshacer.
+                  ¿Borrar este presupuesto?{(doc.pagos || []).length > 0 ? " También se borran sus pagos y los ingresos que generaron." : ""} No se puede deshacer.
                 </span>
                 <button onClick={borrarDocumento} disabled={borrando} style={{ padding: "8px 12px", borderRadius: 6, background: "#A33A2E", color: "#fff", border: "none", fontSize: 13 }}>
                   {borrando ? "Borrando..." : "Sí, borrar"}
@@ -615,7 +603,7 @@ function DocumentoPapel({ doc, onClose, onCambio }) {
               </div>
             ) : (
               <button onClick={() => setConfirmarBorrado(true)} style={{ display: "flex", alignItems: "center", gap: 6, padding: "8px 12px", borderRadius: 6, background: "transparent", color: "#A33A2E", border: "1px solid #A33A2E", fontSize: 13 }}>
-                <Trash2 size={14} /> Borrar {doc.tipo === "factura" ? "factura" : "presupuesto"}
+                <Trash2 size={14} /> Borrar presupuesto
               </button>
             )}
           </div>

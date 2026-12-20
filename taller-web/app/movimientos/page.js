@@ -4,6 +4,7 @@ import { Plus, ChevronLeft, ChevronRight, Pencil, Trash2, Check, X, Search, Link
 import { supabase } from "../../lib/supabaseClient";
 import { COLORS, HEAD, MONO, fmt, hoyLocal, CATEGORIAS, FORMAS_PAGO, parseMonto, fmtFecha } from "../../lib/theme";
 import Shell from "../../components/Shell";
+import { saldo } from "../../lib/docs";
 
 const MESES = ["Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio", "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre"];
 const DIAS = ["Domingo", "Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado"];
@@ -29,13 +30,6 @@ const nombreDia = (dateStr) => {
 };
 
 const ICONO_PAGO = { Efectivo: Banknote, Transferencia: Landmark, Tarjeta: CreditCard };
-
-function totalDoc(doc) {
-  return (doc.documento_items || []).reduce((a, it) => a + Number(it.cantidad) * Number(it.precio_unitario), 0);
-}
-function montoPagado(doc) {
-  return (doc.pagos || []).reduce((a, p) => a + Number(p.monto), 0);
-}
 
 function Kpi({ label, value, tone, sub }) {
   return (
@@ -81,7 +75,7 @@ export default function MovimientosPage() {
     setCargando(true);
     const [m, d] = await Promise.all([
       supabase.from("movimientos").select("*").order("fecha", { ascending: false }).order("created_at", { ascending: false }),
-      supabase.from("documentos").select("id, tipo, fecha, cliente_nombre, auto_label, documento_items(*), pagos(*)").order("fecha", { ascending: false }),
+      supabase.from("documentos").select("id, tipo, estado, fecha, cliente_nombre, auto_label, documento_items(*), pagos(*)").order("fecha", { ascending: false }),
     ]);
     setMovimientos(m.data || []);
     setDocs(d.data || []);
@@ -102,9 +96,8 @@ export default function MovimientosPage() {
   const ingresosAnt = suma(delMesAnterior, "ingreso");
   const egresosAnt = suma(delMesAnterior, "egreso");
 
-  const facturas = docs.filter((d) => d.tipo === "factura");
-  const teDeben = facturas.reduce((a, d) => a + Math.max(0, totalDoc(d) - montoPagado(d)), 0);
-  const deudores = facturas.filter((d) => totalDoc(d) - montoPagado(d) > 0).length;
+  const teDeben = docs.reduce((a, d) => a + saldo(d), 0);
+  const deudores = docs.filter((d) => saldo(d) > 0).length;
 
   // Caja por forma de pago (lo que entró menos lo que salió con cada medio).
   const caja = FORMAS_PAGO.map((fp) => {
@@ -137,7 +130,7 @@ export default function MovimientosPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [enRango, busqueda, filtroTipo, filtroCat, docs]);
 
-  const docLabel = (d) => `${d.tipo === "factura" ? "Factura" : "Presupuesto"} ${fmtFecha(d.fecha, true)} · ${d.cliente_nombre}${d.auto_label ? " · " + d.auto_label : ""}`;
+  const docLabel = (d) => `Presupuesto ${fmtFecha(d.fecha, true)} · ${d.cliente_nombre}${d.auto_label ? " · " + d.auto_label : ""}`;
   const docPorId = Object.fromEntries(docs.map((d) => [d.id, d]));
 
   const cambiarTipo = (f, set, tipo) => set({ ...f, tipo, categoria: CATEGORIAS[tipo][0], documento_id: tipo === "ingreso" ? "" : f.documento_id });
@@ -298,7 +291,7 @@ export default function MovimientosPage() {
         <Kpi label={vista === "diario" ? "Entró en el día" : "Entró en el mes"} value={fmt(ingresos)} tone={COLORS.income} sub={vista === "mensual" ? <Variacion actual={ingresos} anterior={ingresosAnt} /> : null} />
         <Kpi label={vista === "diario" ? "Salió en el día" : "Salió en el mes"} value={fmt(egresos)} tone={COLORS.expense} sub={vista === "mensual" ? <Variacion actual={egresos} anterior={egresosAnt} invertir /> : null} />
         <Kpi label="Balance" value={fmt(ingresos - egresos)} tone={ingresos - egresos >= 0 ? COLORS.income : COLORS.expense} />
-        <Kpi label="Te deben (facturas)" value={fmt(teDeben)} tone={COLORS.accent} sub={`${deudores} factura${deudores === 1 ? "" : "s"} con saldo`} />
+        <Kpi label="Te deben" value={fmt(teDeben)} tone={COLORS.accent} sub={`${deudores} presupuesto${deudores === 1 ? "" : "s"} con saldo`} />
       </div>
 
       {/* Caja por forma de pago y gastos por categoría */}
@@ -349,7 +342,7 @@ export default function MovimientosPage() {
       <div style={{ background: COLORS.panel, border: `1px solid ${COLORS.border}`, borderRadius: 10, padding: 14, marginBottom: 20 }}>
         {camposMovimiento(form, setForm)}
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, marginTop: 12, flexWrap: "wrap" }}>
-          <span style={{ fontSize: 11, color: COLORS.textMuted }}>Los cobros de facturas se cargan solos cuando registrás el pago en la factura.</span>
+          <span style={{ fontSize: 11, color: COLORS.textMuted }}>Los cobros se cargan solos cuando registrás un pago en el presupuesto.</span>
           <button onClick={agregar} style={{ display: "flex", alignItems: "center", gap: 6, background: COLORS.accent, color: "#1A1204", border: "none", borderRadius: 6, padding: "9px 16px", fontSize: 14, cursor: "pointer", ...HEAD }}>
             <Plus size={15} /> Registrar
           </button>
@@ -416,7 +409,7 @@ export default function MovimientosPage() {
                         {m.forma_pago && <span style={{ padding: "1px 6px", borderRadius: 4, background: COLORS.panelAlt }}>{m.forma_pago}</span>}
                         {automatico && (
                           <span style={{ display: "flex", alignItems: "center", gap: 3, padding: "1px 6px", borderRadius: 4, background: COLORS.incomeDim, color: COLORS.income }}>
-                            <Link2 size={10} /> Automático desde factura
+                            <Link2 size={10} /> Automático desde presupuesto
                           </span>
                         )}
                         {!automatico && doc && (
@@ -431,8 +424,8 @@ export default function MovimientosPage() {
                       {fmt(m.monto)}
                     </div>
                     {automatico ? (
-                      <span title="Se edita desde la factura" style={{ fontSize: 10, color: COLORS.textMuted, width: 56, textAlign: "center" }}>
-                        se edita en la factura
+                      <span title="Se edita desde el presupuesto" style={{ fontSize: 10, color: COLORS.textMuted, width: 56, textAlign: "center" }}>
+                        se edita en el presupuesto
                       </span>
                     ) : borrandoId === m.id ? (
                       <div style={{ display: "flex", gap: 4 }}>

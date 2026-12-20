@@ -10,7 +10,7 @@ const ITEMS = [
   { href: "/autos", label: "Autos", icon: Car },
   { href: "/turnos", label: "Turnos", icon: CalendarClock },
   { href: "/movimientos", label: "Ingresos y egresos", icon: Wallet },
-  { href: "/documentos", label: "Presupuestos y facturas", icon: FileText },
+  { href: "/documentos", label: "Presupuestos", icon: FileText },
 ];
 
 export default function NavBar() {

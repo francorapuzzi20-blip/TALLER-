@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { Plus, Phone, Search, ChevronRight, ArrowLeft, Car, FileText, CalendarClock } from "lucide-react";
 import { supabase } from "../../lib/supabaseClient";
 import { COLORS, HEAD, MONO, fmt, hoyLocal, nombreAuto } from "../../lib/theme";
+import { totalDoc, montoPagado, esAceptado, saldo, estadoDoc } from "../../lib/docs";
 import Shell from "../../components/Shell";
 
 export default function ClientesPage() {
@@ -151,21 +152,9 @@ function fmtFecha(f) {
   return `${d}/${m}/${y}`;
 }
 
-function totalDoc(doc) {
-  return (doc.documento_items || []).reduce((a, it) => a + Number(it.cantidad) * Number(it.precio_unitario), 0);
-}
-
-function montoPagado(doc) {
-  return (doc.pagos || []).reduce((a, p) => a + Number(p.monto), 0);
-}
-
 function estadoLabel(doc) {
-  if (doc.tipo !== "factura") return { label: "Presupuesto", color: COLORS.steel };
-  const total = totalDoc(doc);
-  const pagado = montoPagado(doc);
-  if (pagado <= 0) return { label: "No pagado", color: COLORS.expense };
-  if (pagado >= total) return { label: "Pagado", color: COLORS.income };
-  return { label: "Pago parcial", color: COLORS.accent };
+  const e = estadoDoc(doc);
+  return { label: e.label, color: e.fg };
 }
 
 function Seccion({ icon: Icon, titulo, children }) {
@@ -210,9 +199,9 @@ function FichaCliente({ cliente, onVolver }) {
   const visitas = turnos.filter((t) => t.llegado);
   const proximos = turnos.filter((t) => !t.llegado && t.fecha >= hoyStr).reverse();
   const ultimaVisita = visitas[0]?.fecha || null;
-  const facturas = docs.filter((d) => d.tipo === "factura");
-  const totalFacturado = facturas.reduce((a, d) => a + totalDoc(d), 0);
-  const deuda = facturas.reduce((a, d) => a + Math.max(0, totalDoc(d) - montoPagado(d)), 0);
+  const aceptados = docs.filter((d) => esAceptado(d));
+  const totalFacturado = aceptados.reduce((a, d) => a + totalDoc(d), 0);
+  const deuda = docs.reduce((a, d) => a + saldo(d), 0);
 
   const card = { background: COLORS.panel, border: `1px solid ${COLORS.border}`, borderRadius: 8 };
 
@@ -235,7 +224,7 @@ function FichaCliente({ cliente, onVolver }) {
             <div style={{ color: COLORS.text, fontSize: 16, ...MONO }}>{docs.length}</div>
           </div>
           <div>
-            <div style={{ color: COLORS.textMuted }}>Total facturado</div>
+            <div style={{ color: COLORS.textMuted }}>Total en trabajos</div>
             <div style={{ color: COLORS.income, fontSize: 16, ...MONO }}>{fmt(totalFacturado)}</div>
           </div>
           <div>
@@ -253,7 +242,7 @@ function FichaCliente({ cliente, onVolver }) {
         <div style={{ color: COLORS.textMuted, fontSize: 14 }}>Cargando...</div>
       ) : (
         <>
-          <Seccion icon={FileText} titulo="Trabajos realizados (presupuestos y facturas)">
+          <Seccion icon={FileText} titulo="Trabajos (presupuestos)">
             {docs.length === 0 ? (
               <Vacio texto="Todavía no hay trabajos cargados para este cliente." />
             ) : (
@@ -268,7 +257,7 @@ function FichaCliente({ cliente, onVolver }) {
                         style={{ width: "100%", textAlign: "left", cursor: "pointer", background: "transparent", border: "none", padding: "12px 16px", display: "flex", justifyContent: "space-between", gap: 8 }}
                       >
                         <div>
-                          <div style={{ fontSize: 14, color: COLORS.text }}>{(d.tipo === "factura" ? "Factura" : "Presupuesto") + " del " + fmtFecha(d.fecha)}</div>
+                          <div style={{ fontSize: 14, color: COLORS.text }}>{"Presupuesto del " + fmtFecha(d.fecha)}</div>
                           <div style={{ fontSize: 12, color: COLORS.textMuted, ...MONO }}>
                             {d.auto_label || "Sin auto"} · {open ? "tocá para cerrar" : "tocá para ver el detalle"}
                           </div>
@@ -291,7 +280,7 @@ function FichaCliente({ cliente, onVolver }) {
                               <div style={{ ...MONO }}>{fmt(it.cantidad * it.precio_unitario)}</div>
                             </div>
                           ))}
-                          {d.tipo === "factura" && (
+                          {esAceptado(d) && (
                             <div style={{ display: "flex", justifyContent: "space-between", fontSize: 12, color: COLORS.textMuted, paddingTop: 6 }}>
                               <span>Pagado: {fmt(montoPagado(d))}</span>
                               <span>Debe: {fmt(Math.max(0, totalDoc(d) - montoPagado(d)))}</span>
