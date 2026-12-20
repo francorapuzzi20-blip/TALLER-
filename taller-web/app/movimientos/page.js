@@ -2,7 +2,7 @@
 import { useEffect, useState } from "react";
 import { Plus, ArrowUpRight, ArrowDownRight, ChevronLeft, ChevronRight, Pencil, Trash2, Check, X } from "lucide-react";
 import { supabase } from "../../lib/supabaseClient";
-import { COLORS, HEAD, MONO, fmt } from "../../lib/theme";
+import { COLORS, HEAD, MONO, fmt, hoyLocal } from "../../lib/theme";
 import Shell from "../../components/Shell";
 
 function Kpi({ label, value, tone }) {
@@ -17,19 +17,20 @@ function Kpi({ label, value, tone }) {
 const shiftDate = (dateStr, delta) => {
   const d = new Date(dateStr + "T00:00:00");
   d.setDate(d.getDate() + delta);
-  return d.toISOString().slice(0, 10);
+  const p = (n) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
 };
 
 export default function MovimientosPage() {
   const [movimientos, setMovimientos] = useState([]);
   const [cargando, setCargando] = useState(true);
   const [vista, setVista] = useState("mensual");
-  const [dia, setDia] = useState(new Date().toISOString().slice(0, 10));
+  const [dia, setDia] = useState(hoyLocal());
 
   const [tipo, setTipo] = useState("ingreso");
   const [concepto, setConcepto] = useState("");
   const [monto, setMonto] = useState("");
-  const [fechaForm, setFechaForm] = useState(new Date().toISOString().slice(0, 10));
+  const [fechaForm, setFechaForm] = useState(hoyLocal());
 
   const [editandoId, setEditandoId] = useState(null);
   const [editTipo, setEditTipo] = useState("ingreso");

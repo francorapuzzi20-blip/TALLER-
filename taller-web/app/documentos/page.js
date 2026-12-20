@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { Plus, FileText, Trash2, Printer, ArrowLeft, ArrowRightLeft, Check } from "lucide-react";
 import { supabase } from "../../lib/supabaseClient";
-import { COLORS, HEAD, MONO, fmt } from "../../lib/theme";
+import { COLORS, HEAD, MONO, fmt, hoyLocal } from "../../lib/theme";
 import Shell from "../../components/Shell";
 
 function totalDoc(doc) {
@@ -238,7 +238,7 @@ function NuevoDocumento({ clientes, autos, onCancel, onGuardado }) {
         auto_id: autoId || null,
         cliente_nombre: cliente?.nombre || "",
         auto_label: auto ? `${auto.marca} ${auto.modelo} · ${auto.placa}` : "",
-        fecha: new Date().toISOString().slice(0, 10),
+        fecha: hoyLocal(),
         estado: "pendiente",
       })
       .select()
@@ -379,7 +379,7 @@ function DocumentoPapel({ doc, onClose, onCambio }) {
   const restante = Math.max(total - pagado, 0);
 
   const [nuevoMonto, setNuevoMonto] = useState("");
-  const [nuevaFecha, setNuevaFecha] = useState(new Date().toISOString().slice(0, 10));
+  const [nuevaFecha, setNuevaFecha] = useState(hoyLocal());
   const [convirtiendo, setConvirtiendo] = useState(false);
 
   const agregarPago = async () => {

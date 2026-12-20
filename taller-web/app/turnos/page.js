@@ -2,7 +2,7 @@
 import { useEffect, useState } from "react";
 import { Plus, Clock, Phone, Trash2 } from "lucide-react";
 import { supabase } from "../../lib/supabaseClient";
-import { COLORS, HEAD, MONO } from "../../lib/theme";
+import { COLORS, HEAD, MONO, hoyLocal } from "../../lib/theme";
 import Shell from "../../components/Shell";
 
 export default function TurnosPage() {
@@ -11,7 +11,7 @@ export default function TurnosPage() {
   const [autos, setAutos] = useState([]);
   const [cargando, setCargando] = useState(true);
 
-  const [fecha, setFecha] = useState(new Date().toISOString().slice(0, 10));
+  const [fecha, setFecha] = useState(hoyLocal());
   const [hora, setHora] = useState("");
   const [clienteId, setClienteId] = useState("");
   const [telefono, setTelefono] = useState("");

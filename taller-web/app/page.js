@@ -2,7 +2,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { supabase } from "../lib/supabaseClient";
-import { COLORS, HEAD, MONO, fmt } from "../lib/theme";
+import { COLORS, HEAD, MONO, fmt, hoyLocal } from "../lib/theme";
 import Shell from "../components/Shell";
 
 function Kpi({ label, value, tone, href }) {
@@ -39,7 +39,7 @@ export default function Dashboard() {
     const cargar = async () => {
       setCargando(true);
       const hoy = new Date();
-      const hoyStr = hoy.toISOString().slice(0, 10);
+      const hoyStr = hoyLocal();
       const mesActual = hoyStr.slice(0, 7);
 
       const { count: cCount } = await supabase.from("clientes").select("*", { count: "exact", head: true });
