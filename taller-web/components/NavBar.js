@@ -45,7 +45,7 @@ export default function NavBar() {
             <Wrench size={16} color={COLORS.accent} />
           </div>
           <div>
-            <div style={{ fontSize: 14, color: COLORS.text }}>Taller Central</div>
+            <div style={{ fontSize: 14, color: COLORS.text }}>Taller Camejo</div>
             <div style={{ fontSize: 11, color: COLORS.textMuted }}>gestión interna</div>
           </div>
         </div>
@@ -94,10 +94,10 @@ export default function NavBar() {
         >
           <Wrench size={14} color={COLORS.accent} />
         </div>
-        <div style={{ fontSize: 14, color: COLORS.text }}>Taller Central</div>
+        <div style={{ fontSize: 14, color: COLORS.text }}>Taller Camejo</div>
       </div>
       <div
-        className="flex md:hidden"
+        className="flex md:hidden nav-scroll"
         style={{ alignItems: "center", gap: 8, padding: "8px 12px", overflowX: "auto", borderBottom: `1px solid ${COLORS.border}` }}
       >
         {ITEMS.map((it) => {

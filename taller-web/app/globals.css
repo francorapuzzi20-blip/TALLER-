@@ -89,3 +89,11 @@ a {
     appearance: none;
   }
 }
+
+/* Menú de arriba en el celular: se desliza con el dedo, sin barra visible */
+.nav-scroll {
+  scrollbar-width: none;
+}
+.nav-scroll::-webkit-scrollbar {
+  display: none;
+}

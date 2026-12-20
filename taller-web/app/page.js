@@ -13,7 +13,7 @@ function Numero({ icon: Icon, label, value, color, href }) {
     <div
       style={{
         flex: 1,
-        minWidth: 130,
+        minWidth: 115,
         padding: "14px 16px",
         borderRadius: 12,
         cursor: href ? "pointer" : "default",
@@ -32,7 +32,7 @@ function Numero({ icon: Icon, label, value, color, href }) {
     </div>
   );
   return href ? (
-    <Link href={href} style={{ flex: 1, minWidth: 130, display: "flex" }}>
+    <Link href={href} style={{ flex: 1, minWidth: 115, display: "flex" }}>
       {contenido}
     </Link>
   ) : (

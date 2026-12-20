@@ -482,13 +482,14 @@ function DocumentoPapel({ doc, onClose, onCambio }) {
               {pagos.length > 0 && (
                 <div style={{ display: "flex", flexDirection: "column", gap: 6, marginBottom: 8 }}>
                   {pagos.map((p) => (
-                    <div key={p.id} style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                      <span style={{ fontSize: 11, width: 90, flexShrink: 0, color: "#5F5E5A", ...MONO }}>{fmtFecha(p.fecha)}</span>
+                    <div key={p.id} style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 6 }}>
+                      <span style={{ fontSize: 11, flexShrink: 0, color: "#5F5E5A", ...MONO }}>{fmtFecha(p.fecha)}</span>
                       <input
-                        defaultValue={p.monto}
+                        key={p.monto}
+                        defaultValue={Number(p.monto).toLocaleString("es-AR")}
                         onBlur={(e) => editarPago(p.id, e.target.value)}
                         inputMode="decimal"
-                        style={{ flex: 1, padding: "6px 8px", borderRadius: 6, fontSize: 14, background: "#F4F1EA", border: "1px solid #D8D3C4", color: "#2C2C2A" }}
+                        style={{ flex: 1, minWidth: 80, width: 80, padding: "6px 8px", borderRadius: 6, fontSize: 14, background: "#F4F1EA", border: "1px solid #D8D3C4", color: "#2C2C2A" }}
                       />
                       <select
                         value={p.forma_pago || ""}
@@ -496,7 +497,7 @@ function DocumentoPapel({ doc, onClose, onCambio }) {
                           await supabase.from("pagos").update({ forma_pago: e.target.value || null }).eq("id", p.id);
                           onCambio();
                         }}
-                        style={{ padding: "6px 4px", borderRadius: 6, fontSize: 12, background: "#F4F1EA", border: "1px solid #D8D3C4", color: "#2C2C2A" }}
+                        style={{ padding: "6px 4px", borderRadius: 6, fontSize: 12, maxWidth: 110, background: "#F4F1EA", border: "1px solid #D8D3C4", color: "#2C2C2A" }}
                       >
                         <option value="">Forma de pago</option>
                         {FORMAS_PAGO.map((f) => (

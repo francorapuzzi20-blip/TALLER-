@@ -1,7 +1,7 @@
 import "./globals.css";
 
 export const metadata = {
-  title: "Taller Central",
+  title: "Taller Camejo",
   description: "Sistema de gestión del taller",
 };
 

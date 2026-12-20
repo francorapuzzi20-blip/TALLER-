@@ -312,8 +312,8 @@ export default function TurnosPage() {
 
                         <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginTop: 10 }}>
                           {t.llegado ? (
-                            <button onClick={() => marcarLlegada(t, false)} style={botonChico(COLORS.income, COLORS.incomeDim)}>
-                              <Check size={13} /> Llegó (deshacer)
+                            <button onClick={() => marcarLlegada(t, false)} title="Ya llegó. Tocá para deshacer" style={botonChico(COLORS.income, COLORS.incomeDim)}>
+                              <Check size={13} /> Llegó
                             </button>
                           ) : (
                             <button onClick={() => marcarLlegada(t, true)} style={botonChico(COLORS.income)}>
@@ -325,8 +325,8 @@ export default function TurnosPage() {
                               <MessageCircle size={13} /> WhatsApp
                             </a>
                           )}
-                          <button onClick={() => empezarEdicion(t)} style={botonChico(COLORS.textMuted)}>
-                            <Pencil size={13} /> Editar
+                          <button onClick={() => empezarEdicion(t)} title="Editar" style={botonChico(COLORS.textMuted)}>
+                            <Pencil size={13} />
                           </button>
                           {borrandoId === t.id ? (
                             <>
@@ -339,8 +339,8 @@ export default function TurnosPage() {
                               </button>
                             </>
                           ) : (
-                            <button onClick={() => setBorrandoId(t.id)} style={botonChico(COLORS.expense)}>
-                              <Trash2 size={13} /> Borrar
+                            <button onClick={() => setBorrandoId(t.id)} title="Borrar" style={botonChico(COLORS.expense)}>
+                              <Trash2 size={13} />
                             </button>
                           )}
                         </div>
