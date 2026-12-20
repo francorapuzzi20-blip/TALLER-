@@ -51,9 +51,16 @@ a {
 }
 
 @media print {
+  @page {
+    margin: 12mm;
+  }
   html,
   body {
     background: #fff !important;
+    height: auto !important;
+    overflow: visible !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
   }
   body > *:not(.print-portal) {
     display: none !important;
@@ -68,6 +75,8 @@ a {
   .print-area {
     width: 100% !important;
     max-width: 100% !important;
+    border-radius: 0 !important;
+    overflow: visible !important;
   }
   .no-print {
     display: none !important;

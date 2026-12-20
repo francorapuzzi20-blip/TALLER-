@@ -457,7 +457,7 @@ function DocumentoPapel({ doc, onClose, onCambio }) {
           </div>
 
           {doc.tipo === "factura" ? (
-            <div style={{ borderRadius: 6, padding: 12, marginBottom: 4, background: "#E9E4D6" }}>
+            <div className="no-print" style={{ borderRadius: 6, padding: 12, marginBottom: 4, background: "#E9E4D6" }}>
               <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 8 }}>
                 <span style={{ fontSize: 14, color: "#2C2C2A", ...HEAD }}>Pagos recibidos</span>
                 <PagoPill doc={doc} />
@@ -509,7 +509,7 @@ function DocumentoPapel({ doc, onClose, onCambio }) {
               </div>
             </div>
           ) : (
-            <div style={{ borderRadius: 6, padding: 12, marginBottom: 4, background: "#E9E4D6", fontSize: 12, color: "#5F5E5A" }}>
+            <div className="no-print" style={{ borderRadius: 6, padding: 12, marginBottom: 4, background: "#E9E4D6", fontSize: 12, color: "#5F5E5A" }}>
               Los pagos solo se registran sobre facturas. Convertí este presupuesto a factura para empezar a recibir pagos.
             </div>
           )}
