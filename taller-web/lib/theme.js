@@ -49,8 +49,10 @@ export const FORMAS_PAGO = ["Efectivo", "Transferencia", "Tarjeta"];
 export const parseMonto = (v) => {
   const s = String(v ?? "").trim().replace(/\s|\$/g, "");
   if (!s) return NaN;
+  if (!/^[\d.,]+$/.test(s)) return NaN;
   const limpio = s.replace(/\./g, "").replace(",", ".");
-  return Number(limpio);
+  const n = Number(limpio);
+  return Number.isFinite(n) && n < 1e12 ? n : NaN;
 };
 
 // "2026-12-20" → "20/12/2026" (o "20/12" si corto = true).

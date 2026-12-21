@@ -88,7 +88,7 @@ export async function POST(req) {
   } catch {
     return Response.json({ texto: "No entendí el mensaje.", items: [] }, { status: 400 });
   }
-  const mensajes = (body.messages || []).slice(-20).map((m) => ({ role: m.role === "assistant" ? "assistant" : "user", content: String(m.content || "") }));
+  const mensajes = (body.messages || []).slice(-20).map((m) => ({ role: m.role === "assistant" ? "assistant" : "user", content: String(m.content || "").slice(0, 3000) }));
   if (!mensajes.length || mensajes[0].role !== "user") return Response.json({ texto: "Escribime qué trabajo hay que hacer.", items: [] });
 
   const [filas, config] = await Promise.all([sb("tarifario_ataia?select=categoria,trabajo,cat_a,cat_b,cat_c&order=orden", TOKEN), sb("tarifario_config?select=*", TOKEN)]);

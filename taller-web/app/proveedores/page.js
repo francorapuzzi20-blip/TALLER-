@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Plus, Phone, ChevronRight, ArrowLeft, Truck, ShoppingCart, HandCoins, Trash2, Search, Pencil, Check, X, Paperclip, Image as ImagenIcon } from "lucide-react";
 import { subirComprobante, urlComprobante, borrarComprobantes } from "../../lib/comprobantes";
 import { supabase } from "../../lib/supabaseClient";
@@ -196,12 +196,15 @@ function CuentaProveedor({ proveedor, movs, onVolver, onCambio }) {
     setForm({ fecha: hoy, concepto: "", monto: tipo === "pago" && saldo > 0 ? String(saldo) : "", forma_pago: "Efectivo", documento_id: "" });
   };
 
+  const ocupado = useRef(false);
   const guardar = async () => {
+    if (ocupado.current) return;
     const monto = parseMonto(form.monto);
     if (!(monto > 0)) {
       alert("Poné un monto válido.");
       return;
     }
+    ocupado.current = true;
     const { data: nuevo, error } = await supabase
       .from("proveedor_movs")
       .insert({
@@ -216,6 +219,7 @@ function CuentaProveedor({ proveedor, movs, onVolver, onCambio }) {
       .select()
       .single();
     if (error) {
+      ocupado.current = false;
       alert("Error al guardar: " + error.message);
       return;
     }
@@ -227,6 +231,7 @@ function CuentaProveedor({ proveedor, movs, onVolver, onCambio }) {
         alert("El pago se guardó, pero la captura no se pudo subir: " + (e.message || e));
       }
     }
+    ocupado.current = false;
     setArchivoNuevo(null);
     setModo(null);
     onCambio();

@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Plus, ChevronLeft, ChevronRight, Pencil, Trash2, Check, X, Search, Link2, Wallet, Banknote, CreditCard, Landmark } from "lucide-react";
 import { supabase } from "../../lib/supabaseClient";
 import { COLORS, HEAD, MONO, fmt, hoyLocal, CATEGORIAS, FORMAS_PAGO, parseMonto, fmtFecha } from "../../lib/theme";
@@ -140,12 +140,15 @@ export default function MovimientosPage() {
 
   const cambiarTipo = (f, set, tipo) => set({ ...f, tipo, categoria: CATEGORIAS[tipo][0], documento_id: tipo === "ingreso" ? "" : f.documento_id });
 
+  const ocupado = useRef(false);
   const agregar = async () => {
+    if (ocupado.current) return;
     const monto = parseMonto(form.monto);
     if (!form.concepto.trim() || !(monto > 0)) {
       alert("Completá el concepto y un monto válido.");
       return;
     }
+    ocupado.current = true;
     const { error } = await supabase.from("movimientos").insert({
       tipo: form.tipo,
       concepto: form.concepto.trim(),
@@ -155,6 +158,7 @@ export default function MovimientosPage() {
       forma_pago: form.forma_pago,
       documento_id: form.documento_id || null,
     });
+    ocupado.current = false;
     if (!error) {
       setForm({ ...form, concepto: "", monto: "", documento_id: "" });
       cargar();

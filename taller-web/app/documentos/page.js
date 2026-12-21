@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Plus, FileText, Trash2, Printer, ArrowLeft, ArrowRightLeft, Check } from "lucide-react";
 import { supabase } from "../../lib/supabaseClient";
@@ -218,7 +218,7 @@ function NuevoDocumento({ clientes, autos, onCancel, onGuardado }) {
   const autosDelCliente = autos.filter((a) => a.cliente_id === clienteId);
 
   const addItem = () => {
-    if (!itemDesc.trim() || !itemPrecio) return;
+    if (!itemDesc.trim() || !(Number(itemPrecio) > 0) || !(Number(itemCant || 1) > 0)) return;
     setItems([
       ...items,
       { id: Date.now(), tipo_item: itemTipo, descripcion: itemDesc, cantidad: Number(itemCant) || 1, precio_unitario: Number(itemPrecio) },
@@ -403,12 +403,23 @@ function DocumentoPapel({ doc, onClose, onCambio }) {
   }, [doc.id]);
   const costos = gastos.reduce((a, g) => a + Number(g.monto), 0);
 
+  const ocupadoPago = useRef(false);
+  const [avisoSobrepago, setAvisoSobrepago] = useState("");
   const agregarPago = async () => {
+    if (ocupadoPago.current) return;
     const val = parseMonto(nuevoMonto);
     if (!val || val <= 0) return;
+    const falta = totalDoc(doc) - montoPagado(doc);
+    if (val > falta + 0.5 && avisoSobrepago !== nuevoMonto) {
+      setAvisoSobrepago(nuevoMonto);
+      return;
+    }
+    ocupadoPago.current = true;
     const { error } = await supabase.from("pagos").insert({ documento_id: doc.id, fecha: nuevaFecha, monto: val, forma_pago: nuevaForma });
+    ocupadoPago.current = false;
     if (!error) {
       setNuevoMonto("");
+      setAvisoSobrepago("");
       onCambio();
     } else {
       alert("Error al guardar el pago: " + error.message);
@@ -417,7 +428,11 @@ function DocumentoPapel({ doc, onClose, onCambio }) {
 
   const editarPago = async (id, monto) => {
     const val = parseMonto(monto);
-    const { error } = await supabase.from("pagos").update({ monto: Math.max(0, val || 0) }).eq("id", id);
+    if (!(val > 0)) {
+      onCambio();
+      return;
+    }
+    const { error } = await supabase.from("pagos").update({ monto: val }).eq("id", id);
     if (!error) onCambio();
   };
 
@@ -563,6 +578,11 @@ function DocumentoPapel({ doc, onClose, onCambio }) {
                   <Plus size={15} />
                 </button>
               </div>
+              {avisoSobrepago && avisoSobrepago === nuevoMonto && (
+                <div style={{ marginTop: 6, fontSize: 12, color: "#A33B2E" }}>
+                  Ese pago es mayor a lo que falta cobrar ({fmt(Math.max(0, totalDoc(doc) - montoPagado(doc)))}). Si es correcto, tocá + de nuevo para confirmar.
+                </div>
+              )}
             </div>
           ) : (
             <div className="no-print" style={{ borderRadius: 6, padding: 12, marginBottom: 4, background: "#E9E4D6", fontSize: 12, color: "#5F5E5A" }}>

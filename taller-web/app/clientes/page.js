@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Plus, Phone, Search, ChevronRight, ArrowLeft, Car, FileText, CalendarClock } from "lucide-react";
 import { supabase } from "../../lib/supabaseClient";
 import { COLORS, HEAD, MONO, fmt, hoyLocal, nombreAuto } from "../../lib/theme";
@@ -28,9 +28,12 @@ export default function ClientesPage() {
     cargar();
   }, []);
 
+  const ocupado = useRef(false);
   const agregar = async () => {
-    if (!nombre.trim()) return;
-    const { error } = await supabase.from("clientes").insert({ nombre, telefono });
+    if (!nombre.trim() || ocupado.current) return;
+    ocupado.current = true;
+    const { error } = await supabase.from("clientes").insert({ nombre: nombre.trim(), telefono: telefono.trim() });
+    ocupado.current = false;
     if (!error) {
       setNombre("");
       setTelefono("");

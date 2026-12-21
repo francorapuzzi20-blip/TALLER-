@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Plus, Pencil, Check, X } from "lucide-react";
 import { supabase } from "../../lib/supabaseClient";
 import { COLORS, HEAD, MONO, ESTADOS_AUTO, estadoAuto, nombreAuto } from "../../lib/theme";
@@ -58,16 +58,27 @@ export default function AutosPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  const ocupado = useRef(false);
+  const [avisoPlaca, setAvisoPlaca] = useState("");
   const agregar = async () => {
     if (!form.placa.trim()) {
       alert("Poné al menos la placa del auto.");
       return;
     }
+    if (ocupado.current) return;
+    const placa = form.placa.trim().toUpperCase();
+    if (autos.some((a) => (a.placa || "").toUpperCase() === placa) && avisoPlaca !== placa) {
+      setAvisoPlaca(placa);
+      return;
+    }
+    ocupado.current = true;
     const { error } = await supabase.from("autos").insert({
       ...datosAuto(form),
       cliente_id: clienteId || null,
       estado: estadoNuevo,
     });
+    ocupado.current = false;
+    setAvisoPlaca("");
     if (!error) {
       setForm(VACIO);
       setEstadoNuevo("En taller");
@@ -171,9 +182,12 @@ export default function AutosPage() {
             onClick={agregar}
             style={{ display: "flex", alignItems: "center", gap: 6, background: COLORS.accent, color: "#1A1204", border: "none", borderRadius: 6, padding: "9px 16px", fontSize: 14, cursor: "pointer", ...HEAD }}
           >
-            <Plus size={15} /> Agregar auto
+            <Plus size={15} /> {avisoPlaca && avisoPlaca === form.placa.trim().toUpperCase() ? "Agregar igual" : "Agregar auto"}
           </button>
         </div>
+        {avisoPlaca && avisoPlaca === form.placa.trim().toUpperCase() && (
+          <div style={{ marginTop: 8, fontSize: 12, color: COLORS.expense }}>Ya hay un auto con la placa {avisoPlaca}. Si es otro auto, tocá "Agregar igual".</div>
+        )}
       </div>
 
       <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginBottom: 12 }}>
