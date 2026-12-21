@@ -1,4 +1,5 @@
 import "./globals.css";
+import AuthGate from "../components/AuthGate";
 
 export const metadata = {
   title: "Taller Camejo",
@@ -14,7 +15,9 @@ export default function RootLayout({ children }) {
           rel="stylesheet"
         />
       </head>
-      <body>{children}</body>
+      <body>
+        <AuthGate>{children}</AuthGate>
+      </body>
     </html>
   );
 }

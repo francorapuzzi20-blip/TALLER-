@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Bot, X, Send, Plus } from "lucide-react";
 import { COLORS, HEAD, MONO, fmt } from "../lib/theme";
+import { supabase } from "../lib/supabaseClient";
 
 // Burbuja de chat con Alfredo, el asistente de presupuestos.
 // onAgregar(items): agrega los ítems propuestos al presupuesto en curso.
@@ -24,10 +25,11 @@ export default function Alfredo({ autoTexto, onAgregar }) {
     setTexto("");
     setPensando(true);
     try {
+      const { data: ses } = await supabase.auth.getSession();
       const r = await fetch("/api/alfredo", {
         signal: AbortSignal.timeout(55000),
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${ses.session?.access_token || ""}` },
         body: JSON.stringify({
           auto: autoTexto || "",
           messages: nuevos.map((m) => ({

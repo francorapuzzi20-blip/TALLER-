@@ -5,8 +5,8 @@ const SB = "https://bbivmwbqiqvhgzcewtoy.supabase.co/rest/v1/";
 const KEY = "sb_publishable_G5QgiFO2gBAApZYWA-NlXg_scE7YKNY";
 const MODELO = process.env.ALFREDO_MODEL || "claude-sonnet-5-5";
 
-async function sb(path) {
-  const r = await fetch(SB + path, { headers: { apikey: KEY, Authorization: `Bearer ${KEY}` }, cache: "no-store" });
+async function sb(path, TOKEN) {
+  const r = await fetch(SB + path, { headers: { apikey: KEY, Authorization: `Bearer ${TOKEN}` }, cache: "no-store" });
   return r.ok ? r.json() : [];
 }
 
@@ -66,6 +66,12 @@ async function buscarWeb(geminiKey, consulta) {
 }
 
 export async function POST(req) {
+  // Sólo usuarios con sesión iniciada pueden usar a Alfredo.
+  const TOKEN = (req.headers.get("authorization") || "").replace(/^Bearer\s+/i, "");
+  const quien = TOKEN
+    ? await fetch("https://bbivmwbqiqvhgzcewtoy.supabase.co/auth/v1/user", { headers: { apikey: KEY, Authorization: `Bearer ${TOKEN}` }, cache: "no-store" }).then((r) => r.ok).catch(() => false)
+    : false;
+  if (!quien) return Response.json({ texto: "Tenés que iniciar sesión para hablar con Alfredo.", items: [] }, { status: 401 });
   const geminiKey = process.env.GEMINI_API_KEY;
   const apiKey = process.env.ANTHROPIC_API_KEY;
   if (!geminiKey && !apiKey) {
@@ -85,7 +91,7 @@ export async function POST(req) {
   const mensajes = (body.messages || []).slice(-20).map((m) => ({ role: m.role === "assistant" ? "assistant" : "user", content: String(m.content || "") }));
   if (!mensajes.length || mensajes[0].role !== "user") return Response.json({ texto: "Escribime qué trabajo hay que hacer.", items: [] });
 
-  const [filas, config] = await Promise.all([sb("tarifario_ataia?select=categoria,trabajo,cat_a,cat_b,cat_c&order=orden"), sb("tarifario_config?select=*")]);
+  const [filas, config] = await Promise.all([sb("tarifario_ataia?select=categoria,trabajo,cat_a,cat_b,cat_c&order=orden", TOKEN), sb("tarifario_config?select=*", TOKEN)]);
   const cfg = Object.fromEntries(config.map((c) => [c.clave, c.valor]));
   const tabla = filas.map((f) => `${f.categoria} | ${f.trabajo} | A:${f.cat_a ?? "-"} | B:${f.cat_b ?? "-"} | C:${f.cat_c ?? "-"}`).join("\n");
 
