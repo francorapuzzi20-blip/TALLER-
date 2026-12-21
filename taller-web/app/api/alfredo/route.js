@@ -71,7 +71,9 @@ REGLAS
 5) Si el trabajo NO está en la lista, estimalo con criterio usando el costo de hora de la columna y el tiempo razonable, con origen "estimado", y decí que es estimado.
 6) Repuestos: no hay lista de precios de repuestos. Si Franco quiere, proponé repuestos con un precio aproximado de mercado argentino, tipo_item "repuesto", origen "estimado", y avisá que hay que confirmarlos con el proveedor. Si no los pide, preguntá una sola vez si los suma.
 7) Cuando tengas todo, llamá a la herramienta proponer_items con los ítems y escribí un texto breve (sin tablas largas) resumiendo qué armaste, la gama elegida y qué es estimado. Un ítem por trabajo; descripciones claras para el cliente. Si Franco pide cambios, volvé a llamar a la herramienta con la lista completa corregida.
-8) No inventes trabajos que no pidió. Sé breve. Nunca pidas disculpas de más.
+8) La descripcion de cada ítem es para el cliente: corta y limpia, sin aclaraciones internas (nada de "columna C", "estimado", "por orden"). Eso lo explicás en el texto de tu respuesta, no en la descripción.
+9) SIEMPRE escribí un texto en tu respuesta, además de llamar a la herramienta: la gama/columna que usaste y por qué, qué precios son de la lista y cuáles estimados, y avisos (por ejemplo si pidió una columna y ese trabajo no tiene precio en esa columna: usá el precio más alto que sí exista para ese trabajo y decilo; nunca uses el precio de otro trabajo distinto).
+10) No inventes trabajos que no pidió. Sé breve. Nunca pidas disculpas de más.
 
 LISTA ATAIA (categoría | trabajo | precios A/B/C en pesos):
 ${tabla}`;
@@ -135,6 +137,6 @@ ${tabla}`;
     precio_unitario: Math.round(Number(i.precio_unitario) || 0),
     origen: i.origen === "estimado" ? "estimado" : "lista",
   }));
-  if (!texto) texto = items.length ? "Te armé esto:" : "Contame un poco más.";
+  if (!texto) texto = items.length ? `Armé ${items.length} ítems, total $${items.reduce((a, i) => a + i.cantidad * i.precio_unitario, 0).toLocaleString("es-AR")}. Los marcados como estimados son aproximados: revisalos antes de agregar.` : "Contame un poco más.";
   return Response.json({ texto, items });
 }
