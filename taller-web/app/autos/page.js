@@ -4,6 +4,7 @@ import { Plus, Pencil, Check, X } from "lucide-react";
 import { supabase } from "../../lib/supabaseClient";
 import { COLORS, HEAD, MONO, ESTADOS_AUTO, estadoAuto, nombreAuto } from "../../lib/theme";
 import Shell from "../../components/Shell";
+import Buscador from "../../components/Buscador";
 
 const VACIO = { placa: "", modelo: "", anio: "", km: "", chasis: "" };
 
@@ -46,10 +47,9 @@ export default function AutosPage() {
   const cargar = async () => {
     setCargando(true);
     const { data: autosData } = await supabase.from("autos").select("*, clientes(nombre)").order("created_at", { ascending: false });
-    const { data: clientesData } = await supabase.from("clientes").select("id, nombre").order("nombre");
+    const { data: clientesData } = await supabase.from("clientes").select("id, nombre, telefono").order("nombre");
     setAutos(autosData || []);
     setClientes(clientesData || []);
-    if (clientesData && clientesData.length > 0 && !clienteId) setClienteId(clientesData[0].id);
     setCargando(false);
   };
 
@@ -146,14 +146,13 @@ export default function AutosPage() {
       <div style={{ fontSize: 13, color: COLORS.textMuted, marginBottom: 6, ...HEAD }}>Agregar auto</div>
       <div style={{ background: COLORS.panel, border: `1px solid ${COLORS.border}`, borderRadius: 10, padding: 14, marginBottom: 20 }}>
         <div style={grilla}>
-          <Campo label="Cliente">
-            <select value={clienteId} onChange={(e) => setClienteId(e.target.value)} style={inputStyle}>
-              {clientes.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.nombre}
-                </option>
-              ))}
-            </select>
+          <Campo label="Dueño (cliente)">
+            <Buscador
+              options={clientes.map((c) => ({ value: c.id, label: c.nombre, buscar: c.telefono || "" }))}
+              value={clienteId}
+              onChange={setClienteId}
+              placeholder="Escribí el nombre"
+            />
           </Campo>
           {camposAuto(form, setForm)}
           <Campo label="Estado">

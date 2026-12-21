@@ -4,6 +4,7 @@ import { Plus, Clock, Phone, Trash2, Pencil, Check, X, MessageCircle, Car, UserP
 import { supabase } from "../../lib/supabaseClient";
 import { COLORS, HEAD, MONO, hoyLocal, nombreAuto } from "../../lib/theme";
 import Shell from "../../components/Shell";
+import Buscador, { opcionesClienteAuto } from "../../components/Buscador";
 
 const DIAS = ["Domingo", "Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado"];
 
@@ -221,15 +222,21 @@ export default function TurnosPage() {
       <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginBottom: 20, background: COLORS.panel, border: `1px solid ${COLORS.border}`, borderRadius: 8, padding: 12 }}>
         <input type="date" value={fecha} onChange={(e) => setFecha(e.target.value)} style={{ ...inputStyle, colorScheme: "dark" }} />
         <input type="time" value={hora} onChange={(e) => setHora(e.target.value)} style={{ ...inputStyle, colorScheme: "dark" }} />
-        <select value={clienteId} onChange={(e) => onClienteChange(e.target.value)} style={{ ...inputStyle, flex: 1, minWidth: 130 }}>
-          <option value="">Cliente</option>
-          <option value="__nuevo__">+ Cliente nuevo</option>
-          {clientes.map((c) => (
-            <option key={c.id} value={c.id}>
-              {c.nombre}
-            </option>
-          ))}
-        </select>
+        <Buscador
+          options={opcionesClienteAuto(clientes, autos, nombreAuto)}
+          fijas={[{ value: "__nuevo__", label: "+ Cliente nuevo" }]}
+          value={esNuevo ? "__nuevo__" : autoId ? `auto:${autoId}` : clienteId ? `cli:${clienteId}` : ""}
+          onChange={(v) => {
+            if (v.startsWith("auto:")) {
+              const a = autos.find((x) => x.id === v.slice(5));
+              onClienteChange(a.cliente_id);
+              setAutoId(a.id);
+            } else if (v.startsWith("cli:")) onClienteChange(v.slice(4));
+            else onClienteChange(v);
+          }}
+          placeholder="Cliente: nombre, teléfono o patente"
+          style={{ flex: 2, minWidth: 200 }}
+        />
         {esNuevo && (
           <input
             value={nuevoNombre}
@@ -239,15 +246,15 @@ export default function TurnosPage() {
           />
         )}
         <input value={telefono} onChange={(e) => setTelefono(e.target.value)} placeholder="Teléfono" type="tel" style={{ ...inputStyle, flex: 1, minWidth: 120 }} />
-        {!esNuevo && (
-          <select value={autoId} onChange={(e) => setAutoId(e.target.value)} style={{ ...inputStyle, flex: 1, minWidth: 130 }}>
-            <option value="">Auto (opcional)</option>
+        {!esNuevo && clienteId && !autoId && autosDelCliente.length > 0 && (
+          <div style={{ display: "flex", flexWrap: "wrap", gap: 6, width: "100%" }}>
+            <span style={{ fontSize: 12, color: COLORS.textMuted, alignSelf: "center" }}>¿Con qué auto viene?</span>
             {autosDelCliente.map((a) => (
-              <option key={a.id} value={a.id}>
+              <button key={a.id} type="button" onClick={() => setAutoId(a.id)} style={{ fontSize: 12, padding: "4px 8px", borderRadius: 6, border: `1px solid ${COLORS.border}`, background: "transparent", color: COLORS.text, cursor: "pointer" }}>
                 {nombreAuto(a)} · {a.placa}
-              </option>
+              </button>
             ))}
-          </select>
+          </div>
         )}
         <input value={servicio} onChange={(e) => setServicio(e.target.value)} placeholder="Servicio" style={{ ...inputStyle, flex: 1, minWidth: 150 }} />
         <button

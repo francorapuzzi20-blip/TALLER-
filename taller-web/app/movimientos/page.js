@@ -4,6 +4,7 @@ import { Plus, ChevronLeft, ChevronRight, Pencil, Trash2, Check, X, Search, Link
 import { supabase } from "../../lib/supabaseClient";
 import { COLORS, HEAD, MONO, fmt, hoyLocal, CATEGORIAS, FORMAS_PAGO, parseMonto, fmtFecha } from "../../lib/theme";
 import Shell from "../../components/Shell";
+import Buscador, { opcionesPresupuestos } from "../../components/Buscador";
 import { saldo } from "../../lib/docs";
 
 const MESES = ["Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio", "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre"];
@@ -246,17 +247,10 @@ export default function MovimientosPage() {
         </select>
       </label>
       {f.tipo === "egreso" && (
-        <label style={{ ...label, gridColumn: "span 2" }}>
-          Gasto de un trabajo (opcional)
-          <select value={f.documento_id} onChange={(e) => set({ ...f, documento_id: e.target.value })} style={inputStyle}>
-            <option value="">— No es de un trabajo puntual —</option>
-            {docs.map((d) => (
-              <option key={d.id} value={d.id}>
-                {docLabel(d)}
-              </option>
-            ))}
-          </select>
-        </label>
+        <div style={{ ...label, gridColumn: "1 / -1" }}>
+          ¿Es un gasto de un trabajo? (opcional)
+          <Buscador options={opcionesPresupuestos(docs, fmtFecha)} value={f.documento_id} onChange={(v) => set({ ...f, documento_id: v })} placeholder="Escribí cliente, patente o trabajo" />
+        </div>
       )}
     </div>
   );

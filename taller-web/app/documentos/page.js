@@ -5,6 +5,7 @@ import { Plus, FileText, Trash2, Printer, ArrowLeft, ArrowRightLeft, Check } fro
 import { supabase } from "../../lib/supabaseClient";
 import { COLORS, HEAD, MONO, fmt, hoyLocal, nombreAuto, FORMAS_PAGO, parseMonto } from "../../lib/theme";
 import Shell from "../../components/Shell";
+import Buscador, { opcionesClienteAuto } from "../../components/Buscador";
 
 import { totalDoc, montoPagado, esAceptado, saldo, estadoDoc } from "../../lib/docs";
 
@@ -203,7 +204,7 @@ export default function DocumentosPage() {
 
 function NuevoDocumento({ clientes, autos, onCancel, onGuardado }) {
   const tipo = "presupuesto";
-  const [clienteId, setClienteId] = useState(clientes[0]?.id || "");
+  const [clienteId, setClienteId] = useState("");
   const [autoId, setAutoId] = useState("");
   const [items, setItems] = useState([]);
   const [guardando, setGuardando] = useState(false);
@@ -279,29 +280,36 @@ function NuevoDocumento({ clientes, autos, onCancel, onGuardado }) {
       </button>
 
 
-      <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginBottom: 16 }}>
-        <select
-          value={clienteId}
-          onChange={(e) => {
-            setClienteId(e.target.value);
-            setAutoId("");
+      <div style={{ marginBottom: 16 }}>
+        <div style={{ fontSize: 12, color: COLORS.textMuted, marginBottom: 4 }}>Cliente o auto (escribí nombre, teléfono o patente)</div>
+        <Buscador
+          options={opcionesClienteAuto(clientes, autos, nombreAuto)}
+          value={autoId ? `auto:${autoId}` : clienteId ? `cli:${clienteId}` : ""}
+          onChange={(v) => {
+            if (v.startsWith("auto:")) {
+              const a = autos.find((x) => x.id === v.slice(5));
+              setAutoId(a.id);
+              setClienteId(a.cliente_id);
+            } else if (v.startsWith("cli:")) {
+              setClienteId(v.slice(4));
+              setAutoId("");
+            } else {
+              setClienteId("");
+              setAutoId("");
+            }
           }}
-          style={{ ...inputStyle, background: COLORS.panel, flex: 1, minWidth: 150 }}
-        >
-          {clientes.map((c) => (
-            <option key={c.id} value={c.id}>
-              {c.nombre}
-            </option>
-          ))}
-        </select>
-        <select value={autoId} onChange={(e) => setAutoId(e.target.value)} style={{ ...inputStyle, background: COLORS.panel, flex: 1, minWidth: 150 }}>
-          <option value="">Seleccionar auto</option>
-          {autosDelCliente.map((a) => (
-            <option key={a.id} value={a.id}>
-              {nombreAuto(a)} — {a.placa}
-            </option>
-          ))}
-        </select>
+          placeholder="Ej: Juan, 3415550101 o AC345"
+        />
+        {clienteId && !autoId && autosDelCliente.length > 0 && (
+          <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginTop: 6 }}>
+            <span style={{ fontSize: 12, color: COLORS.textMuted, alignSelf: "center" }}>Sus autos:</span>
+            {autosDelCliente.map((a) => (
+              <button key={a.id} type="button" onClick={() => setAutoId(a.id)} style={{ fontSize: 12, padding: "4px 8px", borderRadius: 6, border: `1px solid ${COLORS.border}`, background: "transparent", color: COLORS.text, cursor: "pointer" }}>
+                {nombreAuto(a)} · {a.placa}
+              </button>
+            ))}
+          </div>
+        )}
       </div>
 
       <div style={{ background: COLORS.panel, border: `1px solid ${COLORS.border}`, borderRadius: 8, padding: 12, marginBottom: 16 }}>

@@ -4,6 +4,7 @@ import { Plus, Phone, ChevronRight, ArrowLeft, Truck, ShoppingCart, HandCoins, T
 import { supabase } from "../../lib/supabaseClient";
 import { COLORS, HEAD, MONO, fmt, hoyLocal, FORMAS_PAGO, parseMonto, fmtFecha } from "../../lib/theme";
 import Shell from "../../components/Shell";
+import Buscador, { opcionesPresupuestos } from "../../components/Buscador";
 
 const card = { background: COLORS.panel, border: `1px solid ${COLORS.border}`, borderRadius: 10 };
 const inputStyle = { background: COLORS.panelAlt, border: `1px solid ${COLORS.border}`, color: COLORS.text, borderRadius: 6, padding: "8px 10px", fontSize: 14, outline: "none", width: "100%", boxSizing: "border-box" };
@@ -169,9 +170,8 @@ function CuentaProveedor({ proveedor, movs, onVolver, onCambio }) {
   useEffect(() => {
     supabase
       .from("documentos")
-      .select("id, fecha, cliente_nombre, auto_label")
+      .select("id, fecha, cliente_nombre, auto_label, documento_items(descripcion)")
       .order("fecha", { ascending: false })
-      .limit(60)
       .then(({ data }) => setDocs(data || []));
   }, []);
 
@@ -330,17 +330,10 @@ function CuentaProveedor({ proveedor, movs, onVolver, onCambio }) {
               </label>
             )}
             {modo === "compra" && (
-              <label style={{ ...label, gridColumn: "1 / -1" }}>
+              <div style={{ ...label, gridColumn: "1 / -1" }}>
                 ¿Es para un trabajo? (opcional, suma a los costos de ese presupuesto)
-                <select value={form.documento_id} onChange={(e) => setForm({ ...form, documento_id: e.target.value })} style={inputStyle}>
-                  <option value="">— No, es para stock / varios —</option>
-                  {docs.map((d) => (
-                    <option key={d.id} value={d.id}>
-                      {docLabel(d)}
-                    </option>
-                  ))}
-                </select>
-              </label>
+                <Buscador options={opcionesPresupuestos(docs, fmtFecha)} value={form.documento_id} onChange={(v) => setForm({ ...form, documento_id: v })} placeholder="Escribí cliente, patente o trabajo" />
+              </div>
             )}
           </div>
           {modo === "pago" && <div style={{ fontSize: 11, color: COLORS.textMuted, marginTop: 8 }}>El pago se carga solo como gasto en Ingresos y egresos.</div>}
