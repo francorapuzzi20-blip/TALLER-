@@ -25,6 +25,7 @@ export default function Alfredo({ autoTexto, onAgregar }) {
     setPensando(true);
     try {
       const r = await fetch("/api/alfredo", {
+        signal: AbortSignal.timeout(55000),
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({

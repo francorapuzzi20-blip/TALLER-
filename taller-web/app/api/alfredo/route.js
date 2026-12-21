@@ -1,4 +1,5 @@
 export const dynamic = "force-dynamic";
+export const maxDuration = 60;
 
 const SB = "https://bbivmwbqiqvhgzcewtoy.supabase.co/rest/v1/";
 const KEY = "sb_publishable_G5QgiFO2gBAApZYWA-NlXg_scE7YKNY";
