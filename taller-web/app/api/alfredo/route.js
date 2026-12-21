@@ -26,12 +26,15 @@ const HERRAMIENTA = {
             cantidad: { type: "number" },
             precio_unitario: { type: "number", description: "Pesos argentinos, sin puntos" },
             origen: { type: "string", enum: ["lista", "estimado"], description: "lista = sale de la lista ATAIA; estimado = criterio propio" },
+            trabajo_lista: { type: "string", description: "Si origen=lista: el texto EXACTO de la columna 'trabajo' de la lista ATAIA (copiado tal cual). Si es estimado, dejalo vacío." },
+            columna: { type: "string", enum: ["A", "B", "C"], description: "Columna de la lista a usar (para origen=lista)" },
           },
           required: ["tipo_item", "descripcion", "cantidad", "precio_unitario", "origen"],
         },
       },
+      explicacion: { type: "string", description: "Texto para Franco en español: gama/columna elegida y por qué, qué es de la lista y qué estimado, y avisos. 2 a 5 frases." },
     },
-    required: ["items"],
+    required: ["items", "explicacion"],
   },
 };
 
@@ -70,7 +73,7 @@ REGLAS
 4) Si el trabajo está en la lista, usá el precio exacto de la columna elegida y origen "lista". Si ese casillero está vacío (-), usá la columna más cercana y avisalo. Respetá las aclaraciones de la lista como "(sumar distr)", "(sumar purgado)", "sumar tapa de cilindros": significan que hay que agregar el otro trabajo. Los precios de la lista son mano de obra sin IVA.
 5) Si el trabajo NO está en la lista, estimalo con criterio usando el costo de hora de la columna y el tiempo razonable, con origen "estimado", y decí que es estimado.
 6) Repuestos: no hay lista de precios de repuestos. Si Franco quiere, proponé repuestos con un precio aproximado de mercado argentino, tipo_item "repuesto", origen "estimado", y avisá que hay que confirmarlos con el proveedor. Si no los pide, preguntá una sola vez si los suma.
-7) Cuando tengas todo, llamá a la herramienta proponer_items con los ítems y escribí un texto breve (sin tablas largas) resumiendo qué armaste, la gama elegida y qué es estimado. Un ítem por trabajo; descripciones claras para el cliente. Si Franco pide cambios, volvé a llamar a la herramienta con la lista completa corregida.
+7) Cuando tengas todo, llamá a la herramienta proponer_items con los ítems y la explicación. Para cada ítem de la lista copiá EXACTO el nombre del trabajo en trabajo_lista y la columna elegida: el sistema pone el precio correcto desde la tabla. Elegí SIEMPRE la fila que realmente corresponde al trabajo y al auto; si en la lista no hay un trabajo equivalente (por ejemplo, embrague de una Hilux), buscá el más parecido por tipo de vehículo (camionetas, tracción) o estimalo y avisalo; nunca uses una fila de otro tipo de vehículo sólo porque está en la lista. Un ítem por trabajo; descripciones claras para el cliente. Si Franco pide cambios, volvé a llamar a la herramienta con la lista completa corregida.
 8) La descripcion de cada ítem es para el cliente: corta y limpia, sin aclaraciones internas (nada de "columna C", "estimado", "por orden"). Eso lo explicás en el texto de tu respuesta, no en la descripción.
 9) SIEMPRE escribí un texto en tu respuesta, además de llamar a la herramienta: la gama/columna que usaste y por qué, qué precios son de la lista y cuáles estimados, y avisos (por ejemplo si pidió una columna y ese trabajo no tiene precio en esa columna: usá el precio más alto que sí exista para ese trabajo y decilo; nunca uses el precio de otro trabajo distinto).
 10) No inventes trabajos que no pidió. Sé breve. Nunca pidas disculpas de más.
@@ -106,6 +109,7 @@ ${tabla}`;
         texto = partes.filter((x) => x.text).map((x) => x.text).join("\n").trim();
         const fc = partes.find((x) => x.functionCall);
         rawItems = fc?.functionCall?.args?.items || [];
+        if (!texto) texto = fc?.functionCall?.args?.explicacion || "";
         ok = true;
         break;
       } catch (e) {
@@ -128,8 +132,26 @@ ${tabla}`;
     if (!r.ok) return Response.json({ texto: `Tuve un problema (${data?.error?.message || r.status}).`, items: [] });
     const bloques = data.content || [];
     texto = bloques.filter((b) => b.type === "text").map((b) => b.text).join("\n").trim();
-    rawItems = bloques.find((b) => b.type === "tool_use")?.input?.items || [];
+    const tu = bloques.find((b) => b.type === "tool_use");
+    rawItems = tu?.input?.items || [];
+    if (!texto) texto = tu?.input?.explicacion || "";
   }
+  const norm = (t) => String(t || "").toLowerCase().replace(/\s+/g, " ").trim();
+  const porNombre = new Map(filas.map((f) => [norm(f.trabajo), f]));
+  const avisos = [];
+  rawItems = rawItems.map((i) => {
+    const f = i.origen === "lista" ? porNombre.get(norm(i.trabajo_lista)) : null;
+    if (!f) return i.origen === "lista" && i.trabajo_lista ? { ...i, origen: "estimado" } : i;
+    const col = ["A", "B", "C"].includes(i.columna) ? i.columna : "B";
+    const k = { A: "cat_a", B: "cat_b", C: "cat_c" };
+    let precio = f[k[col]];
+    if (precio == null) {
+      const disp = [f.cat_a, f.cat_b, f.cat_c].filter((x) => x != null);
+      precio = disp.length ? Math.max(...disp) : i.precio_unitario;
+      avisos.push(`"${f.trabajo}" no tiene precio en la columna ${col}; usé el más alto disponible.`);
+    }
+    return { ...i, precio_unitario: precio };
+  });
   const items = rawItems.map((i) => ({
     tipo_item: i.tipo_item === "repuesto" ? "repuesto" : "mano_obra",
     descripcion: String(i.descripcion || ""),
@@ -137,6 +159,7 @@ ${tabla}`;
     precio_unitario: Math.round(Number(i.precio_unitario) || 0),
     origen: i.origen === "estimado" ? "estimado" : "lista",
   }));
+  if (avisos.length) texto += "\n⚠ " + avisos.join(" ");
   if (!texto) texto = items.length ? `Armé ${items.length} ítems, total $${items.reduce((a, i) => a + i.cantidad * i.precio_unitario, 0).toLocaleString("es-AR")}. Los marcados como estimados son aproximados: revisalos antes de agregar.` : "Contame un poco más.";
   return Response.json({ texto, items });
 }
