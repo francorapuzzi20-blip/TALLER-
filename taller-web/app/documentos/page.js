@@ -376,7 +376,13 @@ function DocumentoPapel({ doc, onClose, onCambio }) {
       .eq("documento_id", doc.id)
       .eq("tipo", "egreso")
       .order("fecha")
-      .then(({ data }) => setGastos(data || []));
+      .then(async ({ data }) => {
+        const { data: compras } = await supabase.from("proveedor_movs").select("*, proveedores(nombre)").eq("documento_id", doc.id).eq("tipo", "compra");
+        setGastos([
+          ...(data || []),
+          ...(compras || []).map((c) => ({ id: c.id, concepto: `${c.concepto || "Compra"} (${c.proveedores?.nombre || "proveedor"})`, categoria: "Compra a proveedor", monto: c.monto })),
+        ]);
+      });
   }, [doc.id]);
   const costos = gastos.reduce((a, g) => a + Number(g.monto), 0);
 

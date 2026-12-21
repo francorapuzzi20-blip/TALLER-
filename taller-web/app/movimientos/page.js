@@ -58,6 +58,7 @@ export default function MovimientosPage() {
   const hoy = hoyLocal();
   const [movimientos, setMovimientos] = useState([]);
   const [docs, setDocs] = useState([]);
+  const [provMovs, setProvMovs] = useState([]);
   const [cargando, setCargando] = useState(true);
   const [vista, setVista] = useState("diario");
   const [dia, setDia] = useState(hoy);
@@ -77,6 +78,8 @@ export default function MovimientosPage() {
       supabase.from("movimientos").select("*").order("fecha", { ascending: false }).order("created_at", { ascending: false }),
       supabase.from("documentos").select("id, tipo, estado, fecha, cliente_nombre, auto_label, documento_items(*), pagos(*)").order("fecha", { ascending: false }),
     ]);
+    const pm = await supabase.from("proveedor_movs").select("tipo, monto");
+    setProvMovs(pm.data || []);
     setMovimientos(m.data || []);
     setDocs(d.data || []);
     setCargando(false);
@@ -97,6 +100,7 @@ export default function MovimientosPage() {
   const egresosAnt = suma(delMesAnterior, "egreso");
 
   const teDeben = docs.reduce((a, d) => a + saldo(d), 0);
+  const debesProveedores = provMovs.reduce((a, m) => a + (m.tipo === "compra" ? Number(m.monto) : -Number(m.monto)), 0);
   const deudores = docs.filter((d) => saldo(d) > 0).length;
 
   // Caja por forma de pago (lo que entró menos lo que salió con cada medio).
@@ -292,6 +296,7 @@ export default function MovimientosPage() {
         <Kpi label={vista === "diario" ? "Salió en el día" : "Salió en el mes"} value={fmt(egresos)} tone={COLORS.expense} sub={vista === "mensual" ? <Variacion actual={egresos} anterior={egresosAnt} invertir /> : null} />
         <Kpi label="Balance" value={fmt(ingresos - egresos)} tone={ingresos - egresos >= 0 ? COLORS.income : COLORS.expense} />
         <Kpi label="Te deben" value={fmt(teDeben)} tone={COLORS.accent} sub={`${deudores} presupuesto${deudores === 1 ? "" : "s"} con saldo`} />
+        <Kpi label="Debés a proveedores" value={fmt(Math.max(0, debesProveedores))} tone={COLORS.expense} sub="cuentas corrientes" />
       </div>
 
       {/* Caja por forma de pago y gastos por categoría */}
@@ -383,7 +388,8 @@ export default function MovimientosPage() {
             </div>
           )}
           {visibles.map((m, i) => {
-            const automatico = !!m.pago_id;
+            const automatico = !!m.pago_id || !!m.prov_mov_id;
+            const origen = m.prov_mov_id ? "proveedores" : "presupuesto";
             const doc = m.documento_id ? docPorId[m.documento_id] : null;
             return (
               <div key={m.id} style={{ padding: "12px 16px", background: COLORS.panel, borderTop: i ? `1px solid ${COLORS.border}` : "none" }}>
@@ -409,7 +415,7 @@ export default function MovimientosPage() {
                         {m.forma_pago && <span style={{ padding: "1px 6px", borderRadius: 4, background: COLORS.panelAlt }}>{m.forma_pago}</span>}
                         {automatico && (
                           <span style={{ display: "flex", alignItems: "center", gap: 3, padding: "1px 6px", borderRadius: 4, background: COLORS.incomeDim, color: COLORS.income }}>
-                            <Link2 size={10} /> Automático desde presupuesto
+                            <Link2 size={10} /> Automático desde {origen}
                           </span>
                         )}
                         {!automatico && doc && (
@@ -424,8 +430,8 @@ export default function MovimientosPage() {
                       {fmt(m.monto)}
                     </div>
                     {automatico ? (
-                      <span title="Se edita desde el presupuesto" style={{ fontSize: 10, color: COLORS.textMuted, width: 56, textAlign: "center" }}>
-                        se edita en el presupuesto
+                      <span title={`Se edita desde ${origen}`} style={{ fontSize: 10, color: COLORS.textMuted, width: 56, textAlign: "center" }}>
+                        se edita en {origen}
                       </span>
                     ) : borrandoId === m.id ? (
                       <div style={{ display: "flex", gap: 4 }}>

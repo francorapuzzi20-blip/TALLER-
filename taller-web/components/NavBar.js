@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { LayoutGrid, Users, Car, Wallet, Wrench, CalendarClock, FileText } from "lucide-react";
+import { LayoutGrid, Users, Car, Wallet, Wrench, CalendarClock, FileText, Truck } from "lucide-react";
 import { COLORS, HEAD } from "../lib/theme";
 
 const ITEMS = [
@@ -11,6 +11,7 @@ const ITEMS = [
   { href: "/turnos", label: "Turnos", icon: CalendarClock },
   { href: "/movimientos", label: "Ingresos y egresos", icon: Wallet },
   { href: "/documentos", label: "Presupuestos", icon: FileText },
+  { href: "/proveedores", label: "Proveedores", icon: Truck },
 ];
 
 export default function NavBar() {
