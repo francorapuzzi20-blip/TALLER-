@@ -201,7 +201,7 @@ export default function MovimientosPage() {
           <option value="egreso">Egreso (gasto)</option>
         </select>
       </label>
-      <div style={{ ...label, gridColumn: "span 2" }}>
+      <div style={{ ...label, gridColumn: "1 / -1" }}>
         Fecha
         <div style={{ display: "flex", flexWrap: "wrap", gap: 6, alignItems: "center" }}>
           <button type="button" onClick={() => set({ ...f, fecha: hoy })} style={chip(f.fecha === hoy)}>
@@ -222,7 +222,7 @@ export default function MovimientosPage() {
           </label>
         </div>
       </div>
-      <label style={{ ...label, gridColumn: "span 2" }}>
+      <label style={{ ...label, gridColumn: "1 / -1" }}>
         Concepto
         <input value={f.concepto} onChange={(e) => set({ ...f, concepto: e.target.value })} placeholder={f.tipo === "ingreso" ? "Ej: Seña de un trabajo" : "Ej: Pastillas de freno"} style={inputStyle} />
       </label>

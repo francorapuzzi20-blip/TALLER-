@@ -311,7 +311,7 @@ function CuentaProveedor({ proveedor, movs, onVolver, onCambio }) {
               Fecha
               <SelectorFecha valor={form.fecha} onChange={(v) => setForm({ ...form, fecha: v })} />
             </div>
-            <label style={{ ...label, gridColumn: "span 2" }}>
+            <label style={{ ...label, gridColumn: "1 / -1" }}>
               {modo === "compra" ? "Qué compraste" : "Detalle (opcional)"}
               <input value={form.concepto} onChange={(e) => setForm({ ...form, concepto: e.target.value })} placeholder={modo === "compra" ? "Ej: Pastillas y discos Hilux" : "Ej: Pago parcial"} style={inputStyle} />
             </label>
