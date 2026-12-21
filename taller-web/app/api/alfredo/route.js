@@ -36,11 +36,12 @@ const HERRAMIENTA = {
 };
 
 export async function POST(req) {
+  const geminiKey = process.env.GEMINI_API_KEY;
   const apiKey = process.env.ANTHROPIC_API_KEY;
-  if (!apiKey) {
+  if (!geminiKey && !apiKey) {
     return Response.json({
       texto:
-        "Todavía no tengo mi cerebro conectado. Falta cargar la clave ANTHROPIC_API_KEY en Vercel (Settings → Environment Variables) y volver a publicar.",
+        "Todavía no tengo mi cerebro conectado. Falta cargar la clave GEMINI_API_KEY en Vercel (Settings → Environment Variables) y volver a publicar.",
       items: [],
       sinClave: true,
     });
@@ -75,24 +76,59 @@ REGLAS
 LISTA ATAIA (categoría | trabajo | precios A/B/C en pesos):
 ${tabla}`;
 
-  let r;
-  try {
-    r = await fetch("https://api.anthropic.com/v1/messages", {
-      method: "POST",
-      headers: { "x-api-key": apiKey, "anthropic-version": "2023-06-01", "content-type": "application/json" },
-      body: JSON.stringify({ model: MODELO, max_tokens: 2000, system, tools: [HERRAMIENTA], messages: mensajes }),
-    });
-  } catch (e) {
-    return Response.json({ texto: "No pude comunicarme con mi cerebro. Probá de nuevo en un rato.", items: [] });
+  let texto = "";
+  let rawItems = [];
+  if (geminiKey) {
+    const modelos = [process.env.ALFREDO_GEMINI_MODEL, "gemini-2.5-flash", "gemini-3.5-flash", "gemini-2.5-flash-lite"].filter(Boolean);
+    const contents = mensajes.map((m) => ({ role: m.role === "assistant" ? "model" : "user", parts: [{ text: m.content }] }));
+    const payload = {
+      systemInstruction: { parts: [{ text: system }] },
+      contents,
+      tools: [{ functionDeclarations: [{ name: HERRAMIENTA.name, description: HERRAMIENTA.description, parameters: HERRAMIENTA.input_schema }] }],
+    };
+    let ultimoError = "";
+    let ok = false;
+    for (const modelo of modelos) {
+      try {
+        const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${modelo}:generateContent`, {
+          method: "POST",
+          headers: { "x-goog-api-key": geminiKey, "content-type": "application/json" },
+          body: JSON.stringify(payload),
+        });
+        const d = await r.json();
+        if (!r.ok) {
+          ultimoError = d?.error?.message || String(r.status);
+          continue;
+        }
+        const partes = d?.candidates?.[0]?.content?.parts || [];
+        texto = partes.filter((x) => x.text).map((x) => x.text).join("\n").trim();
+        const fc = partes.find((x) => x.functionCall);
+        rawItems = fc?.functionCall?.args?.items || [];
+        ok = true;
+        break;
+      } catch (e) {
+        ultimoError = "sin conexión";
+      }
+    }
+    if (!ok) return Response.json({ texto: `Tuve un problema (${ultimoError}). Probá de nuevo en un rato.`, items: [] });
+  } else {
+    let r;
+    try {
+      r = await fetch("https://api.anthropic.com/v1/messages", {
+        method: "POST",
+        headers: { "x-api-key": apiKey, "anthropic-version": "2023-06-01", "content-type": "application/json" },
+        body: JSON.stringify({ model: MODELO, max_tokens: 2000, system, tools: [HERRAMIENTA], messages: mensajes }),
+      });
+    } catch (e) {
+      return Response.json({ texto: "No pude comunicarme con mi cerebro. Probá de nuevo en un rato.", items: [] });
+    }
+    const data = await r.json();
+    if (!r.ok) return Response.json({ texto: `Tuve un problema (${data?.error?.message || r.status}).`, items: [] });
+    const bloques = data.content || [];
+    texto = bloques.filter((b) => b.type === "text").map((b) => b.text).join("\n").trim();
+    rawItems = bloques.find((b) => b.type === "tool_use")?.input?.items || [];
   }
-  const data = await r.json();
-  if (!r.ok) {
-    return Response.json({ texto: `Tuve un problema (${data?.error?.message || r.status}).`, items: [] });
-  }
-  const bloques = data.content || [];
-  let texto = bloques.filter((b) => b.type === "text").map((b) => b.text).join("\n").trim();
-  const uso = bloques.find((b) => b.type === "tool_use");
-  const items = (uso?.input?.items || []).map((i) => ({
+  const items = rawItems.map((i) => ({
     tipo_item: i.tipo_item === "repuesto" ? "repuesto" : "mano_obra",
     descripcion: String(i.descripcion || ""),
     cantidad: Number(i.cantidad) || 1,
