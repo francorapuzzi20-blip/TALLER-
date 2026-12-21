@@ -97,7 +97,7 @@ ${tabla}`;
         });
         const d = await r.json();
         if (!r.ok) {
-          ultimoError = d?.error?.message || String(r.status);
+          ultimoError = ultimoError || d?.error?.message || String(r.status);
           continue;
         }
         const partes = d?.candidates?.[0]?.content?.parts || [];
