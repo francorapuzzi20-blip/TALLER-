@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
-import { Plus, Phone, ChevronRight, ArrowLeft, Truck, ShoppingCart, HandCoins, Trash2, Search, Pencil, Check, X } from "lucide-react";
+import { Plus, Phone, ChevronRight, ArrowLeft, Truck, ShoppingCart, HandCoins, Trash2, Search, Pencil, Check, X, Paperclip, Image as ImagenIcon } from "lucide-react";
+import { subirComprobante, urlComprobante, borrarComprobantes } from "../../lib/comprobantes";
 import { supabase } from "../../lib/supabaseClient";
 import { COLORS, HEAD, MONO, fmt, hoyLocal, FORMAS_PAGO, parseMonto, fmtFecha } from "../../lib/theme";
 import Shell from "../../components/Shell";
@@ -163,6 +164,8 @@ function CuentaProveedor({ proveedor, movs, onVolver, onCambio }) {
   const [modo, setModo] = useState(null); // "compra" | "pago" | null
   const [form, setForm] = useState({ fecha: hoy, concepto: "", monto: "", forma_pago: "Efectivo", documento_id: "" });
   const [borrandoId, setBorrandoId] = useState(null);
+  const [archivoNuevo, setArchivoNuevo] = useState(null);
+  const [subiendoId, setSubiendoId] = useState(null);
   const [borrandoProv, setBorrandoProv] = useState(false);
   const [editandoDatos, setEditandoDatos] = useState(false);
   const [datos, setDatos] = useState({ nombre: proveedor.nombre, telefono: proveedor.telefono || "" });
@@ -189,6 +192,7 @@ function CuentaProveedor({ proveedor, movs, onVolver, onCambio }) {
 
   const abrir = (tipo) => {
     setModo(tipo);
+    setArchivoNuevo(null);
     setForm({ fecha: hoy, concepto: "", monto: tipo === "pago" && saldo > 0 ? String(saldo) : "", forma_pago: "Efectivo", documento_id: "" });
   };
 
@@ -198,26 +202,84 @@ function CuentaProveedor({ proveedor, movs, onVolver, onCambio }) {
       alert("Poné un monto válido.");
       return;
     }
-    const { error } = await supabase.from("proveedor_movs").insert({
-      proveedor_id: proveedor.id,
-      tipo: modo,
-      fecha: form.fecha,
-      concepto: form.concepto.trim() || null,
-      monto,
-      forma_pago: modo === "pago" ? form.forma_pago : null,
-      documento_id: modo === "compra" && form.documento_id ? form.documento_id : null,
-    });
-    if (!error) {
-      setModo(null);
-      onCambio();
-    } else alert("Error al guardar: " + error.message);
+    const { data: nuevo, error } = await supabase
+      .from("proveedor_movs")
+      .insert({
+        proveedor_id: proveedor.id,
+        tipo: modo,
+        fecha: form.fecha,
+        concepto: form.concepto.trim() || null,
+        monto,
+        forma_pago: modo === "pago" ? form.forma_pago : null,
+        documento_id: modo === "compra" && form.documento_id ? form.documento_id : null,
+      })
+      .select()
+      .single();
+    if (error) {
+      alert("Error al guardar: " + error.message);
+      return;
+    }
+    if (modo === "pago" && archivoNuevo && nuevo) {
+      try {
+        const ruta = await subirComprobante(proveedor.id, nuevo.id, archivoNuevo);
+        await supabase.from("proveedor_movs").update({ comprobante: ruta }).eq("id", nuevo.id);
+      } catch (e) {
+        alert("El pago se guardó, pero la captura no se pudo subir: " + (e.message || e));
+      }
+    }
+    setArchivoNuevo(null);
+    setModo(null);
+    onCambio();
   };
 
   const borrar = async (id) => {
+    const ruta = movs.find((m) => m.id === id)?.comprobante;
     const { error } = await supabase.from("proveedor_movs").delete().eq("id", id);
     setBorrandoId(null);
-    if (!error) onCambio();
+    if (!error) {
+      await borrarComprobantes([ruta]);
+      onCambio();
+    }
     else alert("Error al borrar: " + error.message);
+  };
+
+  const adjuntar = async (m, file) => {
+    if (!file) return;
+    if (file.size > 15 * 1024 * 1024) {
+      alert("El archivo es muy pesado. Probá con otra foto.");
+      return;
+    }
+    setSubiendoId(m.id);
+    try {
+      const ruta = await subirComprobante(proveedor.id, m.id, file);
+      const { error } = await supabase.from("proveedor_movs").update({ comprobante: ruta }).eq("id", m.id);
+      if (error) throw error;
+      await borrarComprobantes([m.comprobante]);
+      onCambio();
+    } catch (e) {
+      alert("No se pudo subir la captura: " + (e.message || e));
+    }
+    setSubiendoId(null);
+  };
+
+  const verComprobante = async (ruta) => {
+    const ventana = window.open("", "_blank");
+    try {
+      const url = await urlComprobante(ruta);
+      if (ventana) ventana.location.href = url;
+      else window.location.href = url;
+    } catch (e) {
+      ventana?.close();
+      alert("No se pudo abrir la captura: " + (e.message || e));
+    }
+  };
+
+  const quitarComprobante = async (m) => {
+    const { error } = await supabase.from("proveedor_movs").update({ comprobante: null }).eq("id", m.id);
+    if (!error) {
+      await borrarComprobantes([m.comprobante]);
+      onCambio();
+    }
   };
 
   const guardarDatos = async () => {
@@ -230,8 +292,10 @@ function CuentaProveedor({ proveedor, movs, onVolver, onCambio }) {
   };
 
   const borrarProveedor = async () => {
+    const rutas = movs.map((m) => m.comprobante);
     const { error } = await supabase.from("proveedores").delete().eq("id", proveedor.id);
     if (!error) {
+      await borrarComprobantes(rutas);
       onVolver();
       onCambio();
     } else alert("Error al borrar: " + error.message);
@@ -336,6 +400,19 @@ function CuentaProveedor({ proveedor, movs, onVolver, onCambio }) {
               </div>
             )}
           </div>
+          {modo === "pago" && (
+            <div style={{ marginTop: 10 }}>
+              <label style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 12, padding: "7px 12px", borderRadius: 6, border: `1px dashed ${COLORS.border}`, color: archivoNuevo ? COLORS.accent : COLORS.textMuted, cursor: "pointer" }}>
+                <Paperclip size={14} /> {archivoNuevo ? archivoNuevo.name : "Adjuntar captura de la transferencia (opcional)"}
+                <input type="file" accept="image/*,application/pdf" style={{ display: "none" }} onChange={(e) => setArchivoNuevo(e.target.files?.[0] || null)} />
+              </label>
+              {archivoNuevo && (
+                <button onClick={() => setArchivoNuevo(null)} style={{ marginLeft: 8, fontSize: 12, background: "transparent", border: "none", color: COLORS.textMuted, cursor: "pointer" }}>
+                  Quitar
+                </button>
+              )}
+            </div>
+          )}
           {modo === "pago" && <div style={{ fontSize: 11, color: COLORS.textMuted, marginTop: 8 }}>El pago se carga solo como gasto en Ingresos y egresos.</div>}
           <div style={{ display: "flex", gap: 8, marginTop: 12 }}>
             <button onClick={guardar} style={{ ...boton("#1A1204", COLORS.accent), flex: "none" }}>
@@ -363,6 +440,25 @@ function CuentaProveedor({ proveedor, movs, onVolver, onCambio }) {
                   {m.forma_pago && <span>· {m.forma_pago}</span>}
                   {doc && <span style={{ color: COLORS.accent }}>· para {doc.cliente_nombre}{doc.auto_label ? ` (${doc.auto_label})` : ""}</span>}
                 </div>
+                {m.tipo === "pago" && (
+                  <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginTop: 4 }}>
+                    {m.comprobante ? (
+                      <>
+                        <button onClick={() => verComprobante(m.comprobante)} style={{ display: "flex", alignItems: "center", gap: 4, fontSize: 11, padding: "3px 8px", borderRadius: 5, border: `1px solid ${COLORS.border}`, background: "transparent", color: COLORS.accent, cursor: "pointer" }}>
+                          <ImagenIcon size={12} /> Ver captura
+                        </button>
+                        <button onClick={() => quitarComprobante(m)} style={{ fontSize: 11, padding: "3px 8px", borderRadius: 5, border: "none", background: "transparent", color: COLORS.textMuted, cursor: "pointer" }}>
+                          Quitar
+                        </button>
+                      </>
+                    ) : (
+                      <label style={{ display: "inline-flex", alignItems: "center", gap: 4, fontSize: 11, padding: "3px 8px", borderRadius: 5, border: `1px dashed ${COLORS.border}`, color: COLORS.textMuted, cursor: "pointer" }}>
+                        <Paperclip size={12} /> {subiendoId === m.id ? "Subiendo..." : "Adjuntar captura"}
+                        <input type="file" accept="image/*,application/pdf" style={{ display: "none" }} disabled={subiendoId === m.id} onChange={(e) => { adjuntar(m, e.target.files?.[0]); e.target.value = ""; }} />
+                      </label>
+                    )}
+                  </div>
+                )}
               </div>
               <div style={{ textAlign: "right" }}>
                 <div style={{ fontSize: 13, whiteSpace: "nowrap", color: m.tipo === "compra" ? COLORS.expense : COLORS.income, ...MONO }}>
