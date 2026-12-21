@@ -79,7 +79,7 @@ ${tabla}`;
   let texto = "";
   let rawItems = [];
   if (geminiKey) {
-    const modelos = [process.env.ALFREDO_GEMINI_MODEL, "gemini-2.5-flash", "gemini-3.5-flash", "gemini-2.5-flash-lite"].filter(Boolean);
+    const modelos = [process.env.ALFREDO_GEMINI_MODEL, "gemini-3.5-flash", "gemini-3.5-flash-lite", "gemini-3.1-flash-lite", "gemini-3-flash-preview"].filter(Boolean);
     const contents = mensajes.map((m) => ({ role: m.role === "assistant" ? "model" : "user", parts: [{ text: m.content }] }));
     const payload = {
       systemInstruction: { parts: [{ text: system }] },
