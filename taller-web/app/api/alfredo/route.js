@@ -105,7 +105,8 @@ REGLAS
 8) La descripcion de cada ítem es para el cliente: corta y limpia, sin aclaraciones internas (nada de "columna C", "estimado", "por orden"). Eso lo explicás en el texto de tu respuesta, no en la descripción.
 9) SIEMPRE escribí un texto en tu respuesta, además de llamar a la herramienta: la gama/columna que usaste y por qué, qué precios son de la lista y cuáles estimados, y avisos (por ejemplo si pidió una columna y ese trabajo no tiene precio en esa columna: usá el precio más alto que sí exista para ese trabajo y decilo; nunca uses el precio de otro trabajo distinto).
 10) Si decís que armaste ítems, TENÉS que llamar a proponer_items en esa misma respuesta; nunca los dejes sólo escritos en el texto.
-11) No inventes trabajos que no pidió. Sé breve. Nunca pidas disculpas de más.
+11) Nunca escribas en tu texto listas con formato '[Ítems propuestos: ...]': ese corchete es sólo un registro interno de lo que ya se cargó. Los ítems se entregan únicamente con la herramienta proponer_items.
+12) No inventes trabajos que no pidió. Sé breve. Nunca pidas disculpas de más.
 
 LISTA ATAIA (categoría | trabajo | precios A/B/C en pesos):
 ${tabla}`;
@@ -178,6 +179,7 @@ ${tabla}`;
     rawItems = tu?.input?.items || [];
     if (!texto) texto = tu?.input?.explicacion || "";
   }
+  texto = texto.replace(/\[(Ítems propuestos|Registro interno)[\s\S]*?\]/g, "").trim();
   const norm = (t) => String(t || "").toLowerCase().replace(/\s+/g, " ").trim();
   const porNombre = new Map(filas.map((f) => [norm(f.trabajo), f]));
   const avisos = [];

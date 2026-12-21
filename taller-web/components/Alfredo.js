@@ -33,7 +33,7 @@ export default function Alfredo({ autoTexto, onAgregar }) {
           messages: nuevos.map((m) => ({
             role: m.role,
             content: m.items?.length
-              ? `${m.content}\n[Ítems propuestos: ${m.items.map((i) => `${i.descripcion} x${i.cantidad} $${i.precio_unitario}`).join("; ")}]`
+              ? `${m.content}\n[Registro interno, no lo repitas: ítems ya propuestos: ${m.items.map((i) => `${i.descripcion} x${i.cantidad} $${i.precio_unitario}`).join("; ")}]`
               : m.content,
           })),
         }),
