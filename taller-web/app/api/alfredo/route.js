@@ -39,6 +39,32 @@ const HERRAMIENTA = {
   },
 };
 
+const BUSCAR = {
+  name: "buscar_en_internet",
+  description: "Busca en internet un precio de referencia actual en Argentina (por ejemplo de un repuesto). Usala sólo si Franco pregunta por precios de repuestos o por cuánto puede salir algo en internet.",
+  input_schema: { type: "object", properties: { consulta: { type: "string", description: "Qué buscar, con marca, modelo y año si se sabe" } }, required: ["consulta"] },
+};
+
+async function buscarWeb(geminiKey, consulta) {
+  for (const modelo of ["gemini-3.5-flash", "gemini-3.5-flash-lite", "gemini-3-flash-preview"]) {
+    try {
+      const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${modelo}:generateContent`, {
+        method: "POST",
+        headers: { "x-goog-api-key": geminiKey, "content-type": "application/json" },
+        body: JSON.stringify({
+          contents: [{ role: "user", parts: [{ text: `Buscá el precio actual en pesos argentinos (Argentina, diciembre 2026) de: ${consulta}. Respondé en 3 líneas máximo: rango de precios aproximado, de dónde sale (tiendas) y si hay variantes (marca/calidad).` }] }],
+          tools: [{ google_search: {} }],
+        }),
+      });
+      const d = await r.json();
+      if (!r.ok) continue;
+      const t = (d?.candidates?.[0]?.content?.parts || []).filter((x) => x.text).map((x) => x.text).join("\n").trim();
+      if (t) return t;
+    } catch {}
+  }
+  return "No pude consultar internet ahora.";
+}
+
 export async function POST(req) {
   const geminiKey = process.env.GEMINI_API_KEY;
   const apiKey = process.env.ANTHROPIC_API_KEY;
@@ -73,7 +99,8 @@ REGLAS
 3) Interpretá con inteligencia lo que dice Franco, aunque use jerga o nombres imprecisos ("cambiar la correa", "tren delantero", "frenos"). Buscá en la lista el trabajo que mejor corresponda. Si hay varias variantes (simple, complejo, motor distinto), elegí la que coincide con el auto o preguntá. Si algo es ambiguo (¿pastillas solas o con discos? ¿delanteras o traseras?), preguntá corto.
 4) Si el trabajo está en la lista, usá el precio exacto de la columna elegida y origen "lista". Si ese casillero está vacío (-), usá la columna más cercana y avisalo. Respetá las aclaraciones de la lista como "(sumar distr)", "(sumar purgado)", "sumar tapa de cilindros": significan que hay que agregar el otro trabajo. Los precios de la lista son mano de obra sin IVA.
 5) Si el trabajo NO está en la lista, estimalo con criterio usando el costo de hora de la columna y el tiempo razonable, con origen "estimado", y decí que es estimado.
-6) Repuestos: no hay lista de precios de repuestos. Si Franco quiere, proponé repuestos con un precio aproximado de mercado argentino, tipo_item "repuesto", origen "estimado", y avisá que hay que confirmarlos con el proveedor. Si no los pide, preguntá una sola vez si los suma.
+6) REPUESTOS: por defecto NO incluyas repuestos ni los menciones: el taller usa los precios que le pasan sus proveedores. Armá el presupuesto solo con mano de obra. Si Franco te pide repuestos o te pregunta cuánto sale una pieza o "cuánto puede llegar a salir en internet", usá la herramienta buscar_en_internet para traer un precio de referencia actual en Argentina, decí claramente que es un valor de referencia de internet (con rango si lo hay) y, sólo si te lo pide, incluilo como repuesto estimado.
+6b) CONSULTAS SUELTAS: si Franco sólo pregunta cuánto vale la mano de obra de algo ("¿cuánto sale cambiar la distribución de un Onix?"), contestá en el texto con el precio de la lista (columna según el auto; si no sabés el auto, mostrá las columnas A, B y C disponibles) y NO llames a proponer_items. Sólo llamá a proponer_items cuando está armando un presupuesto o te pide agregar ítems.
 7) Cuando tengas todo, llamá a la herramienta proponer_items con los ítems y la explicación. Para cada ítem de la lista copiá EXACTO el nombre del trabajo en trabajo_lista y la columna elegida: el sistema pone el precio correcto desde la tabla. Elegí SIEMPRE la fila que realmente corresponde al trabajo y al auto; si en la lista no hay un trabajo equivalente (por ejemplo, embrague de una Hilux), buscá el más parecido por tipo de vehículo (camionetas, tracción) o estimalo y avisalo; nunca uses una fila de otro tipo de vehículo sólo porque está en la lista. Un ítem por trabajo; descripciones claras para el cliente. Si Franco pide cambios, volvé a llamar a la herramienta con la lista completa corregida.
 8) La descripcion de cada ítem es para el cliente: corta y limpia, sin aclaraciones internas (nada de "columna C", "estimado", "por orden"). Eso lo explicás en el texto de tu respuesta, no en la descripción.
 9) SIEMPRE escribí un texto en tu respuesta, además de llamar a la herramienta: la gama/columna que usaste y por qué, qué precios son de la lista y cuáles estimados, y avisos (por ejemplo si pidió una columna y ese trabajo no tiene precio en esa columna: usá el precio más alto que sí exista para ese trabajo y decilo; nunca uses el precio de otro trabajo distinto).
@@ -87,34 +114,42 @@ ${tabla}`;
   if (geminiKey) {
     const modelos = [process.env.ALFREDO_GEMINI_MODEL, "gemini-3.5-flash", "gemini-3.5-flash-lite", "gemini-3.1-flash-lite", "gemini-3-flash-preview"].filter(Boolean);
     const contents = mensajes.map((m) => ({ role: m.role === "assistant" ? "model" : "user", parts: [{ text: m.content }] }));
-    const payload = {
-      systemInstruction: { parts: [{ text: system }] },
-      contents,
-      tools: [{ functionDeclarations: [{ name: HERRAMIENTA.name, description: HERRAMIENTA.description, parameters: HERRAMIENTA.input_schema }] }],
-    };
+    const decls = [HERRAMIENTA, BUSCAR].map((h) => ({ name: h.name, description: h.description, parameters: h.input_schema }));
     let ultimoError = "";
     let ok = false;
     for (const modelo of modelos) {
       try {
-        const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${modelo}:generateContent`, {
-          method: "POST",
-          headers: { "x-goog-api-key": geminiKey, "content-type": "application/json" },
-          body: JSON.stringify(payload),
-        });
-        const d = await r.json();
-        if (!r.ok) {
-          ultimoError = ultimoError || d?.error?.message || String(r.status);
-          continue;
+        const conv = [...contents];
+        let fin = false;
+        for (let vuelta = 0; vuelta < 3 && !fin; vuelta++) {
+          const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${modelo}:generateContent`, {
+            method: "POST",
+            headers: { "x-goog-api-key": geminiKey, "content-type": "application/json" },
+            body: JSON.stringify({ systemInstruction: { parts: [{ text: system }] }, contents: conv, tools: [{ functionDeclarations: decls }] }),
+          });
+          const d = await r.json();
+          if (!r.ok) {
+            ultimoError = ultimoError || d?.error?.message || String(r.status);
+            throw new Error("modelo");
+          }
+          const cont = d?.candidates?.[0]?.content || { role: "model", parts: [] };
+          const partes = cont.parts || [];
+          const busq = partes.find((x) => x.functionCall?.name === "buscar_en_internet");
+          if (busq && vuelta < 2) {
+            const res = await buscarWeb(geminiKey, busq.functionCall.args?.consulta || "");
+            conv.push(cont, { role: "user", parts: [{ functionResponse: { name: "buscar_en_internet", response: { resultado: res } } }] });
+            continue;
+          }
+          texto = partes.filter((x) => x.text).map((x) => x.text).join("\n").trim();
+          const fc = partes.find((x) => x.functionCall?.name === "proponer_items");
+          rawItems = fc?.functionCall?.args?.items || [];
+          if (!texto) texto = fc?.functionCall?.args?.explicacion || "";
+          fin = true;
         }
-        const partes = d?.candidates?.[0]?.content?.parts || [];
-        texto = partes.filter((x) => x.text).map((x) => x.text).join("\n").trim();
-        const fc = partes.find((x) => x.functionCall);
-        rawItems = fc?.functionCall?.args?.items || [];
-        if (!texto) texto = fc?.functionCall?.args?.explicacion || "";
-        ok = true;
-        break;
+        ok = fin;
+        if (ok) break;
       } catch (e) {
-        ultimoError = "sin conexión";
+        if (e.message !== "modelo") ultimoError = "sin conexión";
       }
     }
     if (!ok) return Response.json({ texto: `Tuve un problema (${ultimoError}). Probá de nuevo en un rato.`, items: [] });
