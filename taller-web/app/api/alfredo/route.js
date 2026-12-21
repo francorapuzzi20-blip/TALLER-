@@ -1,0 +1,104 @@
+export const dynamic = "force-dynamic";
+
+const SB = "https://bbivmwbqiqvhgzcewtoy.supabase.co/rest/v1/";
+const KEY = "sb_publishable_G5QgiFO2gBAApZYWA-NlXg_scE7YKNY";
+const MODELO = process.env.ALFREDO_MODEL || "claude-sonnet-5-5";
+
+async function sb(path) {
+  const r = await fetch(SB + path, { headers: { apikey: KEY, Authorization: `Bearer ${KEY}` }, cache: "no-store" });
+  return r.ok ? r.json() : [];
+}
+
+const HERRAMIENTA = {
+  name: "proponer_items",
+  description:
+    "Propone los ítems del presupuesto para que Franco los agregue con un botón. Usala cuando ya sepas la gama del auto y los trabajos. Un ítem por trabajo o repuesto.",
+  input_schema: {
+    type: "object",
+    properties: {
+      items: {
+        type: "array",
+        items: {
+          type: "object",
+          properties: {
+            tipo_item: { type: "string", enum: ["mano_obra", "repuesto"] },
+            descripcion: { type: "string", description: "Texto corto y claro para el cliente" },
+            cantidad: { type: "number" },
+            precio_unitario: { type: "number", description: "Pesos argentinos, sin puntos" },
+            origen: { type: "string", enum: ["lista", "estimado"], description: "lista = sale de la lista ATAIA; estimado = criterio propio" },
+          },
+          required: ["tipo_item", "descripcion", "cantidad", "precio_unitario", "origen"],
+        },
+      },
+    },
+    required: ["items"],
+  },
+};
+
+export async function POST(req) {
+  const apiKey = process.env.ANTHROPIC_API_KEY;
+  if (!apiKey) {
+    return Response.json({
+      texto:
+        "Todavía no tengo mi cerebro conectado. Falta cargar la clave ANTHROPIC_API_KEY en Vercel (Settings → Environment Variables) y volver a publicar.",
+      items: [],
+      sinClave: true,
+    });
+  }
+  let body;
+  try {
+    body = await req.json();
+  } catch {
+    return Response.json({ texto: "No entendí el mensaje.", items: [] }, { status: 400 });
+  }
+  const mensajes = (body.messages || []).slice(-20).map((m) => ({ role: m.role === "assistant" ? "assistant" : "user", content: String(m.content || "") }));
+  if (!mensajes.length || mensajes[0].role !== "user") return Response.json({ texto: "Escribime qué trabajo hay que hacer.", items: [] });
+
+  const [filas, config] = await Promise.all([sb("tarifario_ataia?select=categoria,trabajo,cat_a,cat_b,cat_c&order=orden"), sb("tarifario_config?select=*")]);
+  const cfg = Object.fromEntries(config.map((c) => [c.clave, c.valor]));
+  const tabla = filas.map((f) => `${f.categoria} | ${f.trabajo} | A:${f.cat_a ?? "-"} | B:${f.cat_b ?? "-"} | C:${f.cat_c ?? "-"}`).join("\n");
+
+  const system = `Sos Alfredo, el asistente de presupuestos de Taller Mecánica Integral Camejo (Santa Fe, Argentina). Hablás en español rioplatense, cercano y directo, con frases cortas. Tu usuario es Franco, que trabaja en la parte administrativa del taller.
+
+Tu trabajo: Franco te cuenta qué auto entró y qué hay que hacerle, y vos armás los ítems del presupuesto con precio de mano de obra y, si corresponde, repuestos.
+
+REGLAS
+1) Tenés que saber qué auto es (marca, modelo, año y motor si influye) antes de poner precios. ${body.auto ? `Dato de la ficha: ${body.auto}.` : "Todavía no hay auto elegido en la ficha."} Si falta o no alcanza para decidir la gama, preguntalo antes de cotizar.
+2) La lista ATAIA (vigencia: ${cfg.vigencia || "actual"}) tiene tres columnas según la gama del vehículo: A = autos chicos y simples, gama baja (Gol, Corsa, Fiat Uno/Palio/Siena, Clio, Fiesta viejos, etc.); B = gama media (Onix, Cronos, Sandero, Focus, Cruze, 208, Polo, etc.); C = alta gama, SUV, camionetas y utilitarios grandes (Hilux, Ranger, Amarok, Ducato, Boxer, Sprinter, importados). Cuanto más alta la columna, más caro. Si Franco te indica una columna o criterio ("poné la columna más cara", "usá la B", "ponele un 20% más"), hacé exactamente lo que pide, aunque la tabla sugiera otra: sus órdenes pasan por encima de tu criterio. Si no te dice nada, elegí la columna vos con criterio y decí cuál elegiste y por qué en una línea; si dudás entre dos, preguntá. Costo de hora (sin IVA): A $${cfg.hora_a}, B $${cfg.hora_b}, C $${cfg.hora_c}.
+3) Interpretá con inteligencia lo que dice Franco, aunque use jerga o nombres imprecisos ("cambiar la correa", "tren delantero", "frenos"). Buscá en la lista el trabajo que mejor corresponda. Si hay varias variantes (simple, complejo, motor distinto), elegí la que coincide con el auto o preguntá. Si algo es ambiguo (¿pastillas solas o con discos? ¿delanteras o traseras?), preguntá corto.
+4) Si el trabajo está en la lista, usá el precio exacto de la columna elegida y origen "lista". Si ese casillero está vacío (-), usá la columna más cercana y avisalo. Respetá las aclaraciones de la lista como "(sumar distr)", "(sumar purgado)", "sumar tapa de cilindros": significan que hay que agregar el otro trabajo. Los precios de la lista son mano de obra sin IVA.
+5) Si el trabajo NO está en la lista, estimalo con criterio usando el costo de hora de la columna y el tiempo razonable, con origen "estimado", y decí que es estimado.
+6) Repuestos: no hay lista de precios de repuestos. Si Franco quiere, proponé repuestos con un precio aproximado de mercado argentino, tipo_item "repuesto", origen "estimado", y avisá que hay que confirmarlos con el proveedor. Si no los pide, preguntá una sola vez si los suma.
+7) Cuando tengas todo, llamá a la herramienta proponer_items con los ítems y escribí un texto breve (sin tablas largas) resumiendo qué armaste, la gama elegida y qué es estimado. Un ítem por trabajo; descripciones claras para el cliente. Si Franco pide cambios, volvé a llamar a la herramienta con la lista completa corregida.
+8) No inventes trabajos que no pidió. Sé breve. Nunca pidas disculpas de más.
+
+LISTA ATAIA (categoría | trabajo | precios A/B/C en pesos):
+${tabla}`;
+
+  let r;
+  try {
+    r = await fetch("https://api.anthropic.com/v1/messages", {
+      method: "POST",
+      headers: { "x-api-key": apiKey, "anthropic-version": "2023-06-01", "content-type": "application/json" },
+      body: JSON.stringify({ model: MODELO, max_tokens: 2000, system, tools: [HERRAMIENTA], messages: mensajes }),
+    });
+  } catch (e) {
+    return Response.json({ texto: "No pude comunicarme con mi cerebro. Probá de nuevo en un rato.", items: [] });
+  }
+  const data = await r.json();
+  if (!r.ok) {
+    return Response.json({ texto: `Tuve un problema (${data?.error?.message || r.status}).`, items: [] });
+  }
+  const bloques = data.content || [];
+  let texto = bloques.filter((b) => b.type === "text").map((b) => b.text).join("\n").trim();
+  const uso = bloques.find((b) => b.type === "tool_use");
+  const items = (uso?.input?.items || []).map((i) => ({
+    tipo_item: i.tipo_item === "repuesto" ? "repuesto" : "mano_obra",
+    descripcion: String(i.descripcion || ""),
+    cantidad: Number(i.cantidad) || 1,
+    precio_unitario: Math.round(Number(i.precio_unitario) || 0),
+    origen: i.origen === "estimado" ? "estimado" : "lista",
+  }));
+  if (!texto) texto = items.length ? "Te armé esto:" : "Contame un poco más.";
+  return Response.json({ texto, items });
+}

@@ -6,6 +6,7 @@ import { supabase } from "../../lib/supabaseClient";
 import { COLORS, HEAD, MONO, fmt, hoyLocal, nombreAuto, FORMAS_PAGO, parseMonto } from "../../lib/theme";
 import Shell from "../../components/Shell";
 import Buscador, { opcionesClienteAuto } from "../../components/Buscador";
+import Alfredo from "../../components/Alfredo";
 
 import { totalDoc, montoPagado, esAceptado, saldo, estadoDoc } from "../../lib/docs";
 
@@ -228,6 +229,13 @@ function NuevoDocumento({ clientes, autos, onCancel, onGuardado }) {
   };
 
   const removeItem = (id) => setItems(items.filter((i) => i.id !== id));
+  const agregarDeAlfredo = (nuevos) =>
+    setItems((prev) => [
+      ...prev,
+      ...nuevos.map((n, k) => ({ id: Date.now() + k, tipo_item: n.tipo_item, descripcion: n.descripcion, cantidad: n.cantidad, precio_unitario: n.precio_unitario })),
+    ]);
+  const autoSel = autos.find((a) => a.id === autoId);
+  const autoTexto = autoSel ? `${nombreAuto(autoSel)}${autoSel.anio ? " " + autoSel.anio : ""}` : "";
   const total = items.reduce((a, it) => a + it.cantidad * it.precio_unitario, 0);
 
   const guardar = async () => {
@@ -361,6 +369,7 @@ function NuevoDocumento({ clientes, autos, onCancel, onGuardado }) {
       >
         {guardando ? "Guardando..." : `Guardar ${tipo}`}
       </button>
+      <Alfredo autoTexto={autoTexto} onAgregar={agregarDeAlfredo} />
     </div>
   );
 }
