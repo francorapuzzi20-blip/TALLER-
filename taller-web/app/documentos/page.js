@@ -58,8 +58,8 @@ export default function DocumentosPage() {
       .from("documentos")
       .select("*, documento_items(*), pagos(*)")
       .order("fecha", { ascending: false });
-    const { data: clientesData } = await supabase.from("clientes").select("id, nombre").order("nombre");
-    const { data: autosData } = await supabase.from("autos").select("id, placa, marca, modelo, cliente_id").order("placa");
+    const { data: clientesData } = await supabase.from("clientes").select("id, nombre, telefono").order("nombre");
+    const { data: autosData } = await supabase.from("autos").select("id, placa, marca, modelo, cliente_id, chasis").order("placa");
     setDocumentos(docsData || []);
     setClientes(clientesData || []);
     setAutos(autosData || []);
