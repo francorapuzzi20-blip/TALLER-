@@ -265,11 +265,11 @@ export default function MovimientosPage() {
         <button onClick={() => setVista("mensual")} style={chip(vista === "mensual")}>
           Mes
         </button>
-        <div style={{ display: "flex", alignItems: "center", gap: 6, marginLeft: "auto" }}>
+        <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 6, marginLeft: "auto", maxWidth: "100%" }}>
           <button onClick={() => setDia((d) => (vista === "diario" ? shiftDate(d, -1) : shiftMonth(d, -1)))} style={{ padding: 6, border: `1px solid ${COLORS.border}`, borderRadius: 6, color: COLORS.textMuted, background: "transparent", cursor: "pointer" }}>
             <ChevronLeft size={16} />
           </button>
-          <span style={{ fontSize: 14, color: COLORS.text, minWidth: 150, textAlign: "center", ...HEAD }}>
+          <span style={{ fontSize: 14, color: COLORS.text, minWidth: 110, textAlign: "center", ...HEAD }}>
             {vista === "diario" ? (dia === hoy ? "Hoy" : nombreDia(dia)) : nombreMes(dia)}
           </span>
           <button onClick={() => setDia((d) => (vista === "diario" ? shiftDate(d, 1) : shiftMonth(d, 1)))} style={{ padding: 6, border: `1px solid ${COLORS.border}`, borderRadius: 6, color: COLORS.textMuted, background: "transparent", cursor: "pointer" }}>
