@@ -104,7 +104,8 @@ REGLAS
 7) Cuando tengas todo, llamá a la herramienta proponer_items con los ítems y la explicación. Para cada ítem de la lista copiá EXACTO el nombre del trabajo en trabajo_lista y la columna elegida: el sistema pone el precio correcto desde la tabla. Elegí SIEMPRE la fila que realmente corresponde al trabajo y al auto; si en la lista no hay un trabajo equivalente (por ejemplo, embrague de una Hilux), buscá el más parecido por tipo de vehículo (camionetas, tracción) o estimalo y avisalo; nunca uses una fila de otro tipo de vehículo sólo porque está en la lista. Un ítem por trabajo; descripciones claras para el cliente. Si Franco pide cambios, volvé a llamar a la herramienta con la lista completa corregida.
 8) La descripcion de cada ítem es para el cliente: corta y limpia, sin aclaraciones internas (nada de "columna C", "estimado", "por orden"). Eso lo explicás en el texto de tu respuesta, no en la descripción.
 9) SIEMPRE escribí un texto en tu respuesta, además de llamar a la herramienta: la gama/columna que usaste y por qué, qué precios son de la lista y cuáles estimados, y avisos (por ejemplo si pidió una columna y ese trabajo no tiene precio en esa columna: usá el precio más alto que sí exista para ese trabajo y decilo; nunca uses el precio de otro trabajo distinto).
-10) No inventes trabajos que no pidió. Sé breve. Nunca pidas disculpas de más.
+10) Si decís que armaste ítems, TENÉS que llamar a proponer_items en esa misma respuesta; nunca los dejes sólo escritos en el texto.
+11) No inventes trabajos que no pidió. Sé breve. Nunca pidas disculpas de más.
 
 LISTA ATAIA (categoría | trabajo | precios A/B/C en pesos):
 ${tabla}`;
@@ -144,6 +145,11 @@ ${tabla}`;
           const fc = partes.find((x) => x.functionCall?.name === "proponer_items");
           rawItems = fc?.functionCall?.args?.items || [];
           if (!texto) texto = fc?.functionCall?.args?.explicacion || "";
+          if (!rawItems.length && !fc && vuelta < 2 && /(ítems|items).{0,40}(agregar|presupuesto)|listos para|te armé|armé/i.test(texto)) {
+            conv.push(cont, { role: "user", parts: [{ text: "Llamá ahora a la herramienta proponer_items con esos ítems." }] });
+            texto = "";
+            continue;
+          }
           fin = true;
         }
         ok = fin;
