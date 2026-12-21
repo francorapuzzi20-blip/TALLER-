@@ -145,7 +145,7 @@ ${tabla}`;
           const fc = partes.find((x) => x.functionCall?.name === "proponer_items");
           rawItems = fc?.functionCall?.args?.items || [];
           if (!texto) texto = fc?.functionCall?.args?.explicacion || "";
-          if (!rawItems.length && !fc && vuelta < 2 && /(ítems|items).{0,40}(agregar|presupuesto)|listos para|te armé|armé/i.test(texto)) {
+          if (!rawItems.length && !fc && vuelta < 2 && /ítems|items|te dejo|te armé|armé/i.test(texto)) {
             conv.push(cont, { role: "user", parts: [{ text: "Llamá ahora a la herramienta proponer_items con esos ítems." }] });
             texto = "";
             continue;
