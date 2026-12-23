@@ -98,7 +98,7 @@ export default function ClientesPage() {
       <div style={{ fontSize: 13, color: COLORS.textMuted, marginBottom: 6, ...HEAD }}>Agregar cliente nuevo</div>
       <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginBottom: 20 }}>
         <input value={nombre} onChange={(e) => { setNombre(e.target.value); setAviso(""); setDuplicado(false); }} placeholder="Nombre" style={{ ...inputStyle, flex: 1, minWidth: 140 }} />
-        <input value={telefono} onChange={(e) => { setTelefono(e.target.value); setAviso(""); setDuplicado(false); }} placeholder="Teléfono" type="tel" style={{ ...inputStyle, flex: 1, minWidth: 140 }} />
+        <input value={telefono} onChange={(e) => { setTelefono(e.target.value); setAviso(""); setDuplicado(false); }} placeholder="Teléfono" type="tel" inputMode="tel" style={{ ...inputStyle, flex: 1, minWidth: 140 }} />
         <button
           onClick={agregar}
           style={{ display: "flex", alignItems: "center", gap: 6, background: COLORS.accent, color: "#1A1204", border: "none", borderRadius: 6, padding: "8px 14px", fontSize: 14, ...HEAD }}

@@ -105,7 +105,7 @@ export default function ProveedoresPage() {
       <div style={{ fontSize: 13, color: COLORS.textMuted, marginBottom: 6, ...HEAD }}>Agregar proveedor</div>
       <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginBottom: 20 }}>
         <input value={nombre} onChange={(e) => setNombre(e.target.value)} placeholder="Nombre (ej: Repuestos El Gringo)" style={{ ...inputStyle, flex: 2, minWidth: 180, width: "auto" }} />
-        <input value={telefono} onChange={(e) => setTelefono(e.target.value)} placeholder="Teléfono (opcional)" type="tel" style={{ ...inputStyle, flex: 1, minWidth: 130, width: "auto" }} />
+        <input value={telefono} onChange={(e) => setTelefono(e.target.value)} placeholder="Teléfono (opcional)" type="tel" inputMode="tel" style={{ ...inputStyle, flex: 1, minWidth: 130, width: "auto" }} />
         <button onClick={agregar} style={{ display: "flex", alignItems: "center", gap: 6, background: COLORS.accent, color: "#1A1204", border: "none", borderRadius: 6, padding: "8px 14px", fontSize: 14, cursor: "pointer", ...HEAD }}>
           <Plus size={15} /> Agregar
         </button>
@@ -320,7 +320,7 @@ function CuentaProveedor({ proveedor, movs, onVolver, onCambio }) {
         {editandoDatos ? (
           <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginBottom: 12 }}>
             <input value={datos.nombre} onChange={(e) => setDatos({ ...datos, nombre: e.target.value })} style={{ ...inputStyle, flex: 2, minWidth: 160, width: "auto" }} />
-            <input value={datos.telefono} onChange={(e) => setDatos({ ...datos, telefono: e.target.value })} placeholder="Teléfono" style={{ ...inputStyle, flex: 1, minWidth: 120, width: "auto" }} />
+            <input value={datos.telefono} onChange={(e) => setDatos({ ...datos, telefono: e.target.value })} placeholder="Teléfono" type="tel" inputMode="tel" style={{ ...inputStyle, flex: 1, minWidth: 120, width: "auto" }} />
             <button onClick={guardarDatos} style={{ ...boton("#1A1204", COLORS.accent), flex: "none" }}>
               <Check size={14} />
             </button>

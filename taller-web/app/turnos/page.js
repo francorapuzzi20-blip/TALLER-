@@ -244,7 +244,7 @@ export default function TurnosPage() {
             style={{ ...inputStyle, flex: 1, minWidth: 160, borderColor: COLORS.accent }}
           />
         )}
-        <input value={telefono} onChange={(e) => setTelefono(e.target.value)} placeholder="Teléfono" type="tel" style={{ ...inputStyle, flex: 1, minWidth: 120 }} />
+        <input value={telefono} onChange={(e) => setTelefono(e.target.value)} placeholder="Teléfono" type="tel" inputMode="tel" style={{ ...inputStyle, flex: 1, minWidth: 120 }} />
         {!esNuevo && clienteId && !autoId && autosDelCliente.length > 0 && (
           <div style={{ display: "flex", flexWrap: "wrap", gap: 6, width: "100%" }}>
             <span style={{ fontSize: 12, color: COLORS.textMuted, alignSelf: "center" }}>¿Con qué auto viene?</span>
