@@ -64,7 +64,7 @@ export default function MovimientosPage() {
   const [vista, setVista] = useState("diario");
   const [dia, setDia] = useState(hoy);
 
-  const [form, setForm] = useState({ tipo: "ingreso", fecha: hoy, concepto: "", monto: "", categoria: CATEGORIAS.ingreso[0], forma_pago: "Efectivo", documento_id: "" });
+  const [form, setForm] = useState({ tipo: "ingreso", fecha: hoy, concepto: "", monto: "", categoria: CATEGORIAS.ingreso[1], forma_pago: "Efectivo", documento_id: "" });
   const [editandoId, setEditandoId] = useState(null);
   const [edit, setEdit] = useState(null);
   const [borrandoId, setBorrandoId] = useState(null);
@@ -138,7 +138,7 @@ export default function MovimientosPage() {
   const docLabel = (d) => `Presupuesto ${fmtFecha(d.fecha, true)} · ${d.cliente_nombre}${d.auto_label ? " · " + d.auto_label : ""}`;
   const docPorId = Object.fromEntries(docs.map((d) => [d.id, d]));
 
-  const cambiarTipo = (f, set, tipo) => set({ ...f, tipo, categoria: CATEGORIAS[tipo][0], documento_id: tipo === "ingreso" ? "" : f.documento_id });
+  const cambiarTipo = (f, set, tipo) => set({ ...f, tipo, categoria: CATEGORIAS[tipo][tipo === "ingreso" ? 1 : 0], documento_id: tipo === "ingreso" ? "" : f.documento_id });
 
   const ocupado = useRef(false);
   const agregar = async () => {
@@ -345,7 +345,7 @@ export default function MovimientosPage() {
       <div style={{ background: COLORS.panel, border: `1px solid ${COLORS.border}`, borderRadius: 10, padding: 14, marginBottom: 20 }}>
         {camposMovimiento(form, setForm)}
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, marginTop: 12, flexWrap: "wrap" }}>
-          <span style={{ fontSize: 11, color: COLORS.textMuted }}>Los cobros se cargan solos cuando registrás un pago en el presupuesto.</span>
+          <span style={{ fontSize: 11, color: COLORS.textMuted }}>{form.tipo === "ingreso" ? "Los cobros de trabajos se cargan solos cuando registrás un pago en el presupuesto." : "Si el gasto es de un trabajo, elegilo en el campo de arriba."}</span>
           <button onClick={agregar} style={{ display: "flex", alignItems: "center", gap: 6, background: COLORS.accent, color: "#1A1204", border: "none", borderRadius: 6, padding: "9px 16px", fontSize: 14, cursor: "pointer", ...HEAD }}>
             <Plus size={15} /> Registrar
           </button>

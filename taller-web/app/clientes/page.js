@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { Plus, Phone, Search, ChevronRight, ArrowLeft, Car, FileText, CalendarClock } from "lucide-react";
+import { Plus, Phone, Search, ChevronRight, ArrowLeft, Car, FileText, CalendarClock, Trash2 } from "lucide-react";
 import { supabase } from "../../lib/supabaseClient";
 import { COLORS, HEAD, MONO, fmt, hoyLocal, nombreAuto } from "../../lib/theme";
 import { totalDoc, montoPagado, esAceptado, saldo, estadoDoc } from "../../lib/docs";
@@ -29,14 +29,30 @@ export default function ClientesPage() {
   }, []);
 
   const ocupado = useRef(false);
+  const [aviso, setAviso] = useState("");
+  const [duplicado, setDuplicado] = useState(false);
+  const normN = (t) => String(t || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\s+/g, " ").trim();
+  const digs = (t) => String(t || "").replace(/\D/g, "");
   const agregar = async () => {
-    if (!nombre.trim() || ocupado.current) return;
+    if (ocupado.current) return;
+    if (!nombre.trim()) {
+      setAviso("Escribí el nombre del cliente.");
+      return;
+    }
+    const igual = clientes.find((c) => normN(c.nombre) === normN(nombre) || (digs(telefono).length >= 6 && digs(c.telefono) === digs(telefono)));
+    if (igual && !duplicado) {
+      setDuplicado(true);
+      setAviso(`Ya hay un cliente parecido: ${igual.nombre}${igual.telefono ? " (" + igual.telefono + ")" : ""}. Si es otra persona, tocá "Agregar igual".`);
+      return;
+    }
     ocupado.current = true;
     const { error } = await supabase.from("clientes").insert({ nombre: nombre.trim(), telefono: telefono.trim() });
     ocupado.current = false;
     if (!error) {
       setNombre("");
       setTelefono("");
+      setAviso("");
+      setDuplicado(false);
       cargar();
     } else {
       alert("Error al guardar: " + error.message);
@@ -72,7 +88,7 @@ export default function ClientesPage() {
   if (clienteAbierto) {
     return (
       <Shell title={clienteAbierto.nombre}>
-        <FichaCliente cliente={clienteAbierto} onVolver={() => setClienteAbierto(null)} />
+        <FichaCliente cliente={clienteAbierto} onVolver={() => setClienteAbierto(null)} onBorrado={() => { setClienteAbierto(null); cargar(); }} />
       </Shell>
     );
   }
@@ -81,15 +97,16 @@ export default function ClientesPage() {
     <Shell title="Clientes">
       <div style={{ fontSize: 13, color: COLORS.textMuted, marginBottom: 6, ...HEAD }}>Agregar cliente nuevo</div>
       <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginBottom: 20 }}>
-        <input value={nombre} onChange={(e) => setNombre(e.target.value)} placeholder="Nombre" style={{ ...inputStyle, flex: 1, minWidth: 140 }} />
-        <input value={telefono} onChange={(e) => setTelefono(e.target.value)} placeholder="Teléfono" style={{ ...inputStyle, flex: 1, minWidth: 140 }} />
+        <input value={nombre} onChange={(e) => { setNombre(e.target.value); setAviso(""); setDuplicado(false); }} placeholder="Nombre" style={{ ...inputStyle, flex: 1, minWidth: 140 }} />
+        <input value={telefono} onChange={(e) => { setTelefono(e.target.value); setAviso(""); setDuplicado(false); }} placeholder="Teléfono" type="tel" style={{ ...inputStyle, flex: 1, minWidth: 140 }} />
         <button
           onClick={agregar}
           style={{ display: "flex", alignItems: "center", gap: 6, background: COLORS.accent, color: "#1A1204", border: "none", borderRadius: 6, padding: "8px 14px", fontSize: 14, ...HEAD }}
         >
-          <Plus size={15} /> Agregar
+          <Plus size={15} /> {duplicado ? "Agregar igual" : "Agregar"}
         </button>
       </div>
+      {aviso && <div style={{ marginTop: -12, marginBottom: 16, fontSize: 12, color: COLORS.expense }}>{aviso}</div>}
 
       <div style={{ fontSize: 13, color: COLORS.textMuted, marginBottom: 6, ...HEAD }}>Buscar cliente</div>
       <div style={{ position: "relative", marginBottom: 12 }}>
@@ -175,12 +192,14 @@ function Vacio({ texto }) {
   return <div style={{ padding: 16, borderRadius: 8, background: COLORS.panel, border: `1px solid ${COLORS.border}`, color: COLORS.textMuted, fontSize: 13 }}>{texto}</div>;
 }
 
-function FichaCliente({ cliente, onVolver }) {
+function FichaCliente({ cliente, onVolver, onBorrado }) {
   const [autos, setAutos] = useState([]);
   const [docs, setDocs] = useState([]);
   const [turnos, setTurnos] = useState([]);
   const [cargando, setCargando] = useState(true);
   const [abierto, setAbierto] = useState(null);
+  const [confirmando, setConfirmando] = useState(false);
+  const [errorBorrar, setErrorBorrar] = useState("");
 
   useEffect(() => {
     const cargar = async () => {
@@ -207,6 +226,25 @@ function FichaCliente({ cliente, onVolver }) {
   const deuda = docs.reduce((a, d) => a + saldo(d), 0);
 
   const card = { background: COLORS.panel, border: `1px solid ${COLORS.border}`, borderRadius: 8 };
+
+  const borrarCliente = async () => {
+    setErrorBorrar("");
+    if (docs.length > 0) {
+      setConfirmando(false);
+      setErrorBorrar(`No se puede borrar: tiene ${docs.length} presupuesto${docs.length === 1 ? "" : "s"}. Borrá primero los presupuestos (en la sección Presupuestos) para no perder los cobros.`);
+      return;
+    }
+    // Sus autos y turnos quedan guardados, pero sin dueño.
+    await supabase.from("autos").update({ cliente_id: null }).eq("cliente_id", cliente.id);
+    await supabase.from("turnos").update({ cliente_id: null }).eq("cliente_id", cliente.id);
+    const { error } = await supabase.from("clientes").delete().eq("id", cliente.id);
+    if (error) {
+      setConfirmando(false);
+      setErrorBorrar("No se pudo borrar: " + error.message);
+      return;
+    }
+    onBorrado();
+  };
 
   return (
     <div>
@@ -350,6 +388,20 @@ function FichaCliente({ cliente, onVolver }) {
               </div>
             )}
           </Seccion>
+          <div className="no-print" style={{ marginTop: 8, paddingTop: 16, borderTop: `1px solid ${COLORS.border}` }}>
+            {errorBorrar && <div style={{ fontSize: 12, color: COLORS.expense, marginBottom: 8 }}>{errorBorrar}</div>}
+            {confirmando ? (
+              <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 8 }}>
+                <span style={{ fontSize: 13, color: COLORS.expense }}>¿Seguro? Sus autos y turnos quedan sin dueño.</span>
+                <button onClick={borrarCliente} style={{ fontSize: 13, padding: "8px 14px", borderRadius: 6, border: "none", background: COLORS.expense, color: "#fff", cursor: "pointer" }}>Sí, borrar</button>
+                <button onClick={() => setConfirmando(false)} style={{ fontSize: 13, padding: "8px 14px", borderRadius: 6, border: `1px solid ${COLORS.border}`, background: "transparent", color: COLORS.textMuted, cursor: "pointer" }}>No</button>
+              </div>
+            ) : (
+              <button onClick={() => { setErrorBorrar(""); setConfirmando(true); }} style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 13, padding: "8px 14px", borderRadius: 6, border: `1px solid ${COLORS.expense}`, background: "transparent", color: COLORS.expense, cursor: "pointer" }}>
+                <Trash2 size={14} /> Borrar cliente
+              </button>
+            )}
+          </div>
         </>
       )}
     </div>

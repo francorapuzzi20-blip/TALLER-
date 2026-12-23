@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { Plus, Pencil, Check, X } from "lucide-react";
+import { Plus, Pencil, Check, X, Trash2 } from "lucide-react";
 import { supabase } from "../../lib/supabaseClient";
 import { COLORS, HEAD, MONO, ESTADOS_AUTO, estadoAuto, nombreAuto } from "../../lib/theme";
 import Shell from "../../components/Shell";
@@ -43,6 +43,7 @@ export default function AutosPage() {
   const [cargando, setCargando] = useState(true);
   const [editandoId, setEditandoId] = useState(null);
   const [edit, setEdit] = useState(VACIO);
+  const [borrandoId, setBorrandoId] = useState(null);
 
   const cargar = async () => {
     setCargando(true);
@@ -67,7 +68,8 @@ export default function AutosPage() {
     }
     if (ocupado.current) return;
     const placa = form.placa.trim().toUpperCase();
-    if (autos.some((a) => (a.placa || "").toUpperCase() === placa) && avisoPlaca !== placa) {
+    const limpia = (t) => String(t || "").toUpperCase().replace(/[\s-]/g, "");
+    if (autos.some((a) => limpia(a.placa) === limpia(placa)) && avisoPlaca !== placa) {
       setAvisoPlaca(placa);
       return;
     }
@@ -81,6 +83,7 @@ export default function AutosPage() {
     setAvisoPlaca("");
     if (!error) {
       setForm(VACIO);
+      setClienteId("");
       setEstadoNuevo("En taller");
       cargar();
     } else {
@@ -114,6 +117,19 @@ export default function AutosPage() {
       setEditandoId(null);
       cargar();
     } else alert("Error al guardar: " + error.message);
+  };
+
+  const borrarAuto = async (a) => {
+    // Sus turnos y presupuestos quedan guardados, sin el auto asignado.
+    await supabase.from("turnos").update({ auto_id: null }).eq("auto_id", a.id);
+    await supabase.from("documentos").update({ auto_id: null }).eq("auto_id", a.id);
+    const { error } = await supabase.from("autos").delete().eq("id", a.id);
+    setBorrandoId(null);
+    if (error) {
+      alert("No se pudo borrar el auto: " + error.message);
+      return;
+    }
+    cargar();
   };
 
   const inputStyle = {
@@ -230,8 +246,8 @@ export default function AutosPage() {
                   </div>
                 </div>
               ) : (
-                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10 }}>
-                  <div style={{ minWidth: 0 }}>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+                  <div style={{ minWidth: 0, flex: "1 1 160px" }}>
                     <div style={{ fontSize: 14, color: COLORS.text }}>
                       {nombreAuto(a)} {a.anio ? <span style={{ color: COLORS.textMuted }}>· {a.anio}</span> : null}
                     </div>
@@ -267,10 +283,20 @@ export default function AutosPage() {
                         </option>
                       ))}
                     </select>
-                    <button onClick={() => empezarEdicion(a)} title="Editar" style={{ background: "transparent", border: "none", color: COLORS.textMuted, padding: 4, cursor: "pointer" }}>
+                    <button onClick={() => empezarEdicion(a)} title="Editar" style={{ background: "transparent", border: "none", color: COLORS.textMuted, padding: 8, cursor: "pointer" }}>
                       <Pencil size={15} />
                     </button>
+                    <button onClick={() => setBorrandoId(a.id)} title="Borrar" style={{ background: "transparent", border: "none", color: COLORS.expense, padding: 8, cursor: "pointer" }}>
+                      <Trash2 size={15} />
+                    </button>
                   </div>
+                </div>
+              )}
+              {editandoId !== a.id && borrandoId === a.id && (
+                <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 8, marginTop: 10 }}>
+                  <span style={{ fontSize: 13, color: COLORS.expense }}>¿Seguro que querés borrar este auto?</span>
+                  <button onClick={() => borrarAuto(a)} style={{ fontSize: 13, padding: "8px 14px", borderRadius: 6, border: "none", background: COLORS.expense, color: "#fff", cursor: "pointer" }}>Sí, borrar</button>
+                  <button onClick={() => setBorrandoId(null)} style={{ fontSize: 13, padding: "8px 14px", borderRadius: 6, border: `1px solid ${COLORS.border}`, background: "transparent", color: COLORS.textMuted, cursor: "pointer" }}>No</button>
                 </div>
               )}
             </div>

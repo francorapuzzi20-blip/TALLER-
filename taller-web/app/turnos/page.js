@@ -131,10 +131,9 @@ export default function TurnosPage() {
       setHora("");
       setServicio("");
       setNuevoNombre("");
-      if (esNuevo) {
-        setClienteId("");
-        setTelefono("");
-      }
+      setClienteId("");
+      setAutoId("");
+      setTelefono("");
       cargar();
     } else {
       alert("Error al guardar: " + error.message);

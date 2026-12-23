@@ -6,6 +6,15 @@ import { supabase } from "../lib/supabaseClient";
 
 // Burbuja de chat con Alfredo, el asistente de presupuestos.
 // onAgregar(items): agrega los ítems propuestos al presupuesto en curso.
+// Saca el formato Markdown (asteriscos, numerales) para que no se vean símbolos sueltos.
+const limpiarTexto = (t) =>
+  String(t || "")
+    .replace(/\*\*(.+?)\*\*/gs, "$1")
+    .replace(/(^|\s)\*(\S[^*]*?)\*(?=\s|[.,;:!?]|$)/g, "$1$2")
+    .replace(/^\s{0,3}#{1,6}\s+/gm, "")
+    .replace(/^\s*[*-]\s+/gm, "• ")
+    .replace(/`/g, "");
+
 export default function Alfredo({ autoTexto, onAgregar }) {
   const [abierto, setAbierto] = useState(false);
   const [msgs, setMsgs] = useState([]);
@@ -94,7 +103,7 @@ export default function Alfredo({ autoTexto, onAgregar }) {
             {msgs.map((m, i) => (
               <div key={i} style={{ alignSelf: m.role === "user" ? "flex-end" : "flex-start", maxWidth: "88%" }}>
                 <div style={{ padding: "8px 11px", borderRadius: 12, fontSize: 14, lineHeight: 1.45, whiteSpace: "pre-wrap", background: m.role === "user" ? COLORS.accentDim : COLORS.panelAlt, color: COLORS.text, border: `1px solid ${COLORS.border}` }}>
-                  {m.content}
+                  {m.role === "assistant" ? limpiarTexto(m.content) : m.content}
                 </div>
                 {m.items?.length > 0 && (
                   <div style={{ marginTop: 6, background: COLORS.bg, border: `1px solid ${COLORS.border}`, borderRadius: 10, padding: 8 }}>
