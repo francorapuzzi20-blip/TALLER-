@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { Plus, FileText, Trash2, Printer, ArrowLeft, ArrowRightLeft, Check } from "lucide-react";
+import { Plus, FileText, Trash2, Printer, ArrowLeft, ArrowRightLeft, Check, Pencil, X } from "lucide-react";
 import { supabase } from "../../lib/supabaseClient";
 import { COLORS, HEAD, MONO, fmt, hoyLocal, nombreAuto, FORMAS_PAGO, parseMonto } from "../../lib/theme";
 import Shell from "../../components/Shell";
@@ -386,6 +386,61 @@ function DocumentoPapel({ doc, onClose, onCambio }) {
   const [convirtiendo, setConvirtiendo] = useState(false);
   const [gastos, setGastos] = useState([]);
 
+  // Edición de los ítems de un presupuesto ya guardado.
+  const [editando, setEditando] = useState(false);
+  const [borrador, setBorrador] = useState([]);
+  const [guardandoItems, setGuardandoItems] = useState(false);
+  const [errorItems, setErrorItems] = useState("");
+  const empezarEditarItems = () => {
+    setErrorItems("");
+    setBorrador((doc.documento_items || []).map((it) => ({ id: it.id, nuevo: false, tipo_item: it.tipo_item, descripcion: it.descripcion || "", cantidad: String(it.cantidad), precio: String(it.precio_unitario) })));
+    setEditando(true);
+  };
+  const cambiarBorrador = (k, campo, valor) => setBorrador(borrador.map((b) => (b.id === k ? { ...b, [campo]: valor } : b)));
+  const guardarItems = async () => {
+    if (guardandoItems) return;
+    const limpios = [];
+    for (const b of borrador) {
+      const cant = parseMonto(b.cantidad);
+      const precio = parseMonto(b.precio);
+      if (!b.descripcion.trim() || !(cant > 0) || !(precio > 0)) {
+        setErrorItems("Revisá los ítems: cada uno necesita descripción, cantidad y precio mayores a cero.");
+        return;
+      }
+      limpios.push({ ...b, cant, precio });
+    }
+    if (limpios.length === 0) {
+      setErrorItems("El presupuesto tiene que tener al menos un ítem. Si querés eliminarlo, usá \"Borrar\".");
+      return;
+    }
+    setGuardandoItems(true);
+    setErrorItems("");
+    try {
+      const quedan = new Set(limpios.filter((b) => !b.nuevo).map((b) => b.id));
+      for (const it of doc.documento_items || []) {
+        if (!quedan.has(it.id)) {
+          const { error } = await supabase.from("documento_items").delete().eq("id", it.id);
+          if (error) throw error;
+        }
+      }
+      for (const b of limpios.filter((x) => !x.nuevo)) {
+        const { error } = await supabase.from("documento_items").update({ tipo_item: b.tipo_item, descripcion: b.descripcion.trim(), cantidad: b.cant, precio_unitario: b.precio }).eq("id", b.id);
+        if (error) throw error;
+      }
+      const nuevos = limpios.filter((b) => b.nuevo).map((b) => ({ documento_id: doc.id, tipo_item: b.tipo_item, descripcion: b.descripcion.trim(), cantidad: b.cant, precio_unitario: b.precio }));
+      if (nuevos.length) {
+        const { error } = await supabase.from("documento_items").insert(nuevos);
+        if (error) throw error;
+      }
+      setEditando(false);
+      onCambio();
+    } catch (e) {
+      setErrorItems("No se pudo guardar: " + (e?.message || "error"));
+      onCambio();
+    }
+    setGuardandoItems(false);
+  };
+
   useEffect(() => {
     supabase
       .from("movimientos")
@@ -491,19 +546,53 @@ function DocumentoPapel({ doc, onClose, onCambio }) {
             </div>
           </div>
 
-          <div style={{ borderTop: "1px solid #D8D3C4", borderBottom: "1px solid #D8D3C4", padding: "8px 0", marginBottom: 8 }}>
-            {(doc.documento_items || []).map((it) => (
-              <div key={it.id} style={{ display: "flex", justifyContent: "space-between", padding: "6px 0", fontSize: 14, color: "#2C2C2A" }}>
-                <div>
-                  <div>{it.descripcion}</div>
-                  <div style={{ fontSize: 12, color: "#8B8A80" }}>
-                    {it.tipo_item === "mano_obra" ? "Mano de obra" : "Repuesto"} · x{it.cantidad}
-                  </div>
+          {editando ? (
+            <div className="no-print" style={{ borderTop: "1px solid #D8D3C4", borderBottom: "1px solid #D8D3C4", padding: "10px 0", marginBottom: 8 }}>
+              {borrador.map((b) => (
+                <div key={b.id} style={{ display: "flex", flexWrap: "wrap", gap: 6, marginBottom: 10, paddingBottom: 10, borderBottom: "1px dashed #D8D3C4" }}>
+                  <select value={b.tipo_item} onChange={(e) => cambiarBorrador(b.id, "tipo_item", e.target.value)} style={{ padding: "8px 6px", borderRadius: 6, fontSize: 13, background: "#fff", border: "1px solid #D8D3C4", color: "#2C2C2A" }}>
+                    <option value="mano_obra">Mano de obra</option>
+                    <option value="repuesto">Repuesto</option>
+                  </select>
+                  <input value={b.descripcion} onChange={(e) => cambiarBorrador(b.id, "descripcion", e.target.value)} placeholder="Descripción" style={{ flex: 1, minWidth: 140, padding: "8px 10px", borderRadius: 6, fontSize: 14, background: "#fff", border: "1px solid #D8D3C4", color: "#2C2C2A" }} />
+                  <input value={b.cantidad} onChange={(e) => cambiarBorrador(b.id, "cantidad", e.target.value)} inputMode="decimal" placeholder="Cant." aria-label="Cantidad" style={{ width: 70, padding: "8px 10px", borderRadius: 6, fontSize: 14, background: "#fff", border: "1px solid #D8D3C4", color: "#2C2C2A" }} />
+                  <input value={b.precio} onChange={(e) => cambiarBorrador(b.id, "precio", e.target.value)} inputMode="decimal" placeholder="Precio unit." aria-label="Precio unitario" style={{ width: 110, padding: "8px 10px", borderRadius: 6, fontSize: 14, background: "#fff", border: "1px solid #D8D3C4", color: "#2C2C2A" }} />
+                  <button onClick={() => setBorrador(borrador.filter((x) => x.id !== b.id))} title="Quitar ítem" style={{ background: "transparent", border: "none", color: "#A32D2D", padding: 8 }}>
+                    <Trash2 size={15} />
+                  </button>
                 </div>
-                <div style={{ ...MONO }}>{fmt(it.cantidad * it.precio_unitario)}</div>
+              ))}
+              <button onClick={() => setBorrador([...borrador, { id: "n" + Date.now() + borrador.length, nuevo: true, tipo_item: "mano_obra", descripcion: "", cantidad: "1", precio: "" }])} style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 13, padding: "8px 12px", borderRadius: 6, border: "1px solid #D8D3C4", background: "transparent", color: "#2C2C2A" }}>
+                <Plus size={14} /> Agregar ítem
+              </button>
+              {errorItems && <div style={{ fontSize: 12, color: "#A32D2D", marginTop: 8 }}>{errorItems}</div>}
+              <div style={{ display: "flex", gap: 8, marginTop: 10 }}>
+                <button onClick={guardarItems} disabled={guardandoItems} style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 14, padding: "9px 14px", borderRadius: 6, border: "none", background: COLORS.accent, color: "#1A1204" }}>
+                  <Check size={15} /> {guardandoItems ? "Guardando..." : "Guardar cambios"}
+                </button>
+                <button onClick={() => setEditando(false)} disabled={guardandoItems} style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 14, padding: "9px 14px", borderRadius: 6, border: "1px solid #D8D3C4", background: "transparent", color: "#5F5E5A" }}>
+                  <X size={15} /> Cancelar
+                </button>
               </div>
-            ))}
-          </div>
+            </div>
+          ) : (
+            <div style={{ borderTop: "1px solid #D8D3C4", borderBottom: "1px solid #D8D3C4", padding: "8px 0", marginBottom: 8 }}>
+              {(doc.documento_items || []).map((it) => (
+                <div key={it.id} style={{ display: "flex", justifyContent: "space-between", padding: "6px 0", fontSize: 14, color: "#2C2C2A" }}>
+                  <div>
+                    <div>{it.descripcion}</div>
+                    <div style={{ fontSize: 12, color: "#8B8A80" }}>
+                      {it.tipo_item === "mano_obra" ? "Mano de obra" : "Repuesto"} · x{it.cantidad}
+                    </div>
+                  </div>
+                  <div style={{ ...MONO }}>{fmt(it.cantidad * it.precio_unitario)}</div>
+                </div>
+              ))}
+              <button className="no-print" onClick={empezarEditarItems} style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 13, padding: "8px 12px", marginTop: 6, borderRadius: 6, border: "1px solid #D8D3C4", background: "transparent", color: "#2C2C2A" }}>
+                <Pencil size={13} /> Editar ítems
+              </button>
+            </div>
+          )}
 
           <div style={{ display: "flex", justifyContent: "space-between", fontSize: 16, padding: "8px 0", marginBottom: 4, color: "#2C2C2A", ...HEAD }}>
             <span>Total</span>
