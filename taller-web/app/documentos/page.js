@@ -5,6 +5,7 @@ import { Plus, FileText, Trash2, Printer, ArrowLeft, ArrowRightLeft, Check, Penc
 import { supabase } from "../../lib/supabaseClient";
 import { COLORS, HEAD, MONO, fmt, hoyLocal, nombreAuto, FORMAS_PAGO, parseMonto } from "../../lib/theme";
 import Shell from "../../components/Shell";
+import SelectorFecha from "../../components/SelectorFecha";
 import Buscador, { opcionesClienteAuto } from "../../components/Buscador";
 import Alfredo from "../../components/Alfredo";
 
@@ -401,7 +402,13 @@ function DocumentoPapel({ doc, onClose, onCambio }) {
   const restante = Math.max(total - pagado, 0);
 
   const [nuevoMonto, setNuevoMonto] = useState("");
-  const [nuevaFecha, setNuevaFecha] = useState(hoyLocal());
+  // Sin fecha puesta de antemano: hay que elegir qué día se cobró.
+  const [nuevaFecha, setNuevaFecha] = useState("");
+  const [faltaFecha, setFaltaFecha] = useState(false);
+  const elegirFechaPago = (f) => {
+    setNuevaFecha(f);
+    setFaltaFecha(false);
+  };
   const [nuevaForma, setNuevaForma] = useState("Efectivo");
   const [fechaEdit, setFechaEdit] = useState(null);
   const guardarFecha = async () => {
@@ -499,7 +506,7 @@ function DocumentoPapel({ doc, onClose, onCambio }) {
     const val = parseMonto(nuevoMonto);
     if (!val || val <= 0) return;
     if (!fechaValida(nuevaFecha)) {
-      alert("Revisá la fecha del pago.");
+      setFaltaFecha(true);
       return;
     }
     const falta = totalDoc(doc) - montoPagado(doc);
@@ -512,6 +519,7 @@ function DocumentoPapel({ doc, onClose, onCambio }) {
     ocupadoPago.current = false;
     if (!error) {
       setNuevoMonto("");
+      setNuevaFecha("");
       setAvisoSobrepago("");
       onCambio();
     } else {
@@ -706,13 +714,11 @@ function DocumentoPapel({ doc, onClose, onCambio }) {
                 <span>Restante: {fmt(restante)}</span>
               </div>
 
+              <div style={{ borderTop: "1px solid #D8D3C4", paddingTop: 10, marginBottom: 8 }}>
+                <div style={{ fontSize: 12, color: "#5F5E5A", marginBottom: 6 }}>Cargar un pago: ¿qué día te pagó?</div>
+                <SelectorFecha valor={nuevaFecha} onChange={elegirFechaPago} fechaTrabajo={doc.fecha} claro />
+              </div>
               <div className="no-print" style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
-                <input
-                  value={nuevaFecha}
-                  onChange={(e) => setNuevaFecha(e.target.value)}
-                  type="date"
-                  style={{ padding: "8px 10px", borderRadius: 6, fontSize: 14, background: "#F4F1EA", border: "1px solid #D8D3C4", color: "#2C2C2A" }}
-                />
                 <input
                   value={nuevoMonto}
                   onChange={(e) => setNuevoMonto(e.target.value)}
@@ -729,11 +735,7 @@ function DocumentoPapel({ doc, onClose, onCambio }) {
                   <Plus size={15} />
                 </button>
               </div>
-              {doc.fecha !== nuevaFecha && doc.fecha < hoyLocal() && (
-                <button type="button" onClick={() => setNuevaFecha(doc.fecha)} style={{ marginTop: 8, fontSize: 12, padding: "7px 10px", borderRadius: 6, border: "1px solid #D8D3C4", background: "#F4F1EA", color: "#2C2C2A" }}>
-                  ¿Lo pagó en su momento? Usar la fecha del trabajo ({fmtFecha(doc.fecha)})
-                </button>
-              )}
+              {faltaFecha && <div style={{ marginTop: 6, fontSize: 12, color: "#A33B2E" }}>Falta elegir qué día te pagó.</div>}
               {avisoSobrepago && avisoSobrepago === nuevoMonto && (
                 <div style={{ marginTop: 6, fontSize: 12, color: "#A33B2E" }}>
                   Ese pago es mayor a lo que falta cobrar ({fmt(Math.max(0, totalDoc(doc) - montoPagado(doc)))}). Si es correcto, tocá + de nuevo para confirmar.

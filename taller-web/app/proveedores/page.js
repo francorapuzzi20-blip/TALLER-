@@ -5,6 +5,7 @@ import { subirComprobante, urlComprobante, borrarComprobantes } from "../../lib/
 import { supabase } from "../../lib/supabaseClient";
 import { COLORS, HEAD, MONO, fmt, hoyLocal, FORMAS_PAGO, parseMonto, fmtFecha } from "../../lib/theme";
 import Shell from "../../components/Shell";
+import SelectorFecha from "../../components/SelectorFecha";
 import Buscador, { opcionesPresupuestos } from "../../components/Buscador";
 
 const card = { background: COLORS.panel, border: `1px solid ${COLORS.border}`, borderRadius: 10 };
@@ -12,40 +13,8 @@ const inputStyle = { background: COLORS.panelAlt, border: `1px solid ${COLORS.bo
 const label = { display: "flex", flexDirection: "column", gap: 4, fontSize: 12, color: COLORS.textMuted };
 const chip = (activo, color = COLORS.accent) => ({ fontSize: 13, padding: "6px 12px", borderRadius: 6, cursor: "pointer", border: `1px solid ${activo ? color : COLORS.border}`, background: activo ? `${color}22` : "transparent", color: activo ? color : COLORS.textMuted, ...HEAD });
 
-const ayer = (hoy) => {
-  const [y, m, d] = hoy.split("-").map(Number);
-  const dt = new Date(y, m - 1, d - 1);
-  const p = (n) => String(n).padStart(2, "0");
-  return `${dt.getFullYear()}-${p(dt.getMonth() + 1)}-${p(dt.getDate())}`;
-};
-
 // Saldo = compras − pagos (lo que le debés al proveedor).
 const saldoDe = (movs) => movs.reduce((a, m) => a + (m.tipo === "compra" ? Number(m.monto) : -Number(m.monto)), 0);
-
-function SelectorFecha({ valor, onChange }) {
-  const hoy = hoyLocal();
-  const otra = valor !== hoy && valor !== ayer(hoy);
-  return (
-    <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
-      <button type="button" onClick={() => onChange(hoy)} style={chip(valor === hoy)}>
-        Hoy
-      </button>
-      <button type="button" onClick={() => onChange(ayer(hoy))} style={chip(valor === ayer(hoy))}>
-        Ayer
-      </button>
-      <label style={{ ...chip(otra), position: "relative", display: "inline-flex", alignItems: "center" }}>
-        {otra ? fmtFecha(valor) : "Otra fecha"}
-        <input
-          type="date"
-          value={valor}
-          onChange={(e) => e.target.value && onChange(e.target.value)}
-          onClick={(e) => e.currentTarget.showPicker && e.currentTarget.showPicker()}
-          style={{ position: "absolute", inset: 0, opacity: 0, cursor: "pointer", width: "100%" }}
-        />
-      </label>
-    </div>
-  );
-}
 
 export default function ProveedoresPage() {
   const [proveedores, setProveedores] = useState([]);
@@ -193,7 +162,8 @@ function CuentaProveedor({ proveedor, movs, onVolver, onCambio }) {
   const abrir = (tipo) => {
     setModo(tipo);
     setArchivoNuevo(null);
-    setForm({ fecha: hoy, concepto: "", monto: tipo === "pago" && saldo > 0 ? String(saldo) : "", forma_pago: "Efectivo", documento_id: "" });
+    // En los pagos hay que elegir el día: no viene puesto el de hoy.
+    setForm({ fecha: tipo === "pago" ? "" : hoy, concepto: "", monto: tipo === "pago" && saldo > 0 ? String(saldo) : "", forma_pago: "Efectivo", documento_id: "" });
   };
 
   const ocupado = useRef(false);
@@ -202,6 +172,10 @@ function CuentaProveedor({ proveedor, movs, onVolver, onCambio }) {
     const monto = parseMonto(form.monto);
     if (!(monto > 0)) {
       alert("Poné un monto válido.");
+      return;
+    }
+    if (!form.fecha) {
+      alert("Elegí qué día fue el pago: Hoy, Ayer u Otra fecha.");
       return;
     }
     ocupado.current = true;
@@ -377,7 +351,7 @@ function CuentaProveedor({ proveedor, movs, onVolver, onCambio }) {
           </div>
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(140px, 1fr))", gap: 10 }}>
             <div style={{ ...label, gridColumn: "1 / -1" }}>
-              Fecha
+              {modo === "pago" ? "¿Qué día le pagaste?" : "Fecha"}
               <SelectorFecha valor={form.fecha} onChange={(v) => setForm({ ...form, fecha: v })} />
             </div>
             <label style={{ ...label, gridColumn: "1 / -1" }}>

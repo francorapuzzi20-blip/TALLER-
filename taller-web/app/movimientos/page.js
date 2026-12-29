@@ -79,7 +79,7 @@ export default function MovimientosPage() {
       supabase.from("movimientos").select("*").order("fecha", { ascending: false }).order("created_at", { ascending: false }),
       supabase.from("documentos").select("id, tipo, estado, fecha, cliente_nombre, auto_label, documento_items(*), pagos(*)").order("fecha", { ascending: false }),
     ]);
-    const pm = await supabase.from("proveedor_movs").select("tipo, monto");
+    const pm = await supabase.from("proveedor_movs").select("proveedor_id, tipo, monto");
     setProvMovs(pm.data || []);
     setMovimientos(m.data || []);
     setDocs(d.data || []);
@@ -101,7 +101,9 @@ export default function MovimientosPage() {
   const egresosAnt = suma(delMesAnterior, "egreso");
 
   const teDeben = docs.reduce((a, d) => a + saldo(d), 0);
-  const debesProveedores = provMovs.reduce((a, m) => a + (m.tipo === "compra" ? Number(m.monto) : -Number(m.monto)), 0);
+  // Igual que en Proveedores: un saldo a favor con uno no descuenta lo que se le debe a otro.
+  const saldosProv = provMovs.reduce((acc, m) => ({ ...acc, [m.proveedor_id]: (acc[m.proveedor_id] || 0) + (m.tipo === "compra" ? Number(m.monto) : -Number(m.monto)) }), {});
+  const debesProveedores = Object.values(saldosProv).reduce((a, x) => a + Math.max(0, x), 0);
   const deudores = docs.filter((d) => saldo(d) > 0).length;
 
   // Caja por forma de pago (lo que entró menos lo que salió con cada medio).
