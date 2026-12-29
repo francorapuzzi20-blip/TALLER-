@@ -16,6 +16,9 @@ function fmtFecha(f) {
   return `${d}/${m}/${y}`;
 }
 
+// Fecha completa y con sentido (evita años a medio escribir, como 0002).
+const fechaValida = (f) => /^\d{4}-\d{2}-\d{2}$/.test(f || "") && f >= "1990-01-01" && f <= "2100-12-31";
+
 function estadoPago(doc) {
   const total = totalDoc(doc);
   const pagado = montoPagado(doc);
@@ -207,6 +210,7 @@ function NuevoDocumento({ clientes, autos, onCancel, onGuardado }) {
   const tipo = "presupuesto";
   const [clienteId, setClienteId] = useState("");
   const [autoId, setAutoId] = useState("");
+  const [fecha, setFecha] = useState(hoyLocal());
   const [items, setItems] = useState([]);
   const [guardando, setGuardando] = useState(false);
 
@@ -240,6 +244,10 @@ function NuevoDocumento({ clientes, autos, onCancel, onGuardado }) {
 
   const guardar = async () => {
     if (!clienteId || items.length === 0 || guardando) return;
+    if (!fechaValida(fecha)) {
+      alert("Revisá la fecha del trabajo.");
+      return;
+    }
     setGuardando(true);
     const cliente = clientes.find((c) => c.id === clienteId);
     const auto = autos.find((a) => a.id === autoId);
@@ -252,7 +260,7 @@ function NuevoDocumento({ clientes, autos, onCancel, onGuardado }) {
         auto_id: autoId || null,
         cliente_nombre: cliente?.nombre || "",
         auto_label: auto ? `${nombreAuto(auto)} · ${auto.placa}` : "",
-        fecha: hoyLocal(),
+        fecha,
         estado: "pendiente",
       })
       .select()
@@ -320,6 +328,18 @@ function NuevoDocumento({ clientes, autos, onCancel, onGuardado }) {
         )}
       </div>
 
+      <div style={{ marginBottom: 16 }}>
+        <div style={{ fontSize: 12, color: COLORS.textMuted, marginBottom: 4 }}>Fecha del trabajo (si es viejo, poné la fecha en que se hizo)</div>
+        <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 8 }}>
+          <input type="date" aria-label="Fecha del trabajo" value={fecha} onChange={(e) => setFecha(e.target.value)} style={{ ...inputStyle, colorScheme: "dark" }} />
+          {fecha !== hoyLocal() && (
+            <button type="button" onClick={() => setFecha(hoyLocal())} style={{ fontSize: 13, padding: "8px 12px", borderRadius: 6, border: `1px solid ${COLORS.border}`, background: "transparent", color: COLORS.textMuted, cursor: "pointer" }}>
+              Volver a hoy
+            </button>
+          )}
+        </div>
+      </div>
+
       <div style={{ background: COLORS.panel, border: `1px solid ${COLORS.border}`, borderRadius: 8, padding: 12, marginBottom: 16 }}>
         <div style={{ fontSize: 14, color: COLORS.text, marginBottom: 12, ...HEAD }}>Ítems del {tipo}</div>
 
@@ -383,6 +403,20 @@ function DocumentoPapel({ doc, onClose, onCambio }) {
   const [nuevoMonto, setNuevoMonto] = useState("");
   const [nuevaFecha, setNuevaFecha] = useState(hoyLocal());
   const [nuevaForma, setNuevaForma] = useState("Efectivo");
+  const [fechaEdit, setFechaEdit] = useState(null);
+  const guardarFecha = async () => {
+    if (!fechaValida(fechaEdit)) {
+      alert("Revisá la fecha.");
+      return;
+    }
+    const { error } = await supabase.from("documentos").update({ fecha: fechaEdit }).eq("id", doc.id);
+    if (error) {
+      alert("No se pudo cambiar la fecha: " + error.message);
+      return;
+    }
+    setFechaEdit(null);
+    onCambio();
+  };
   const [convirtiendo, setConvirtiendo] = useState(false);
   const [gastos, setGastos] = useState([]);
 
@@ -464,6 +498,10 @@ function DocumentoPapel({ doc, onClose, onCambio }) {
     if (ocupadoPago.current) return;
     const val = parseMonto(nuevoMonto);
     if (!val || val <= 0) return;
+    if (!fechaValida(nuevaFecha)) {
+      alert("Revisá la fecha del pago.");
+      return;
+    }
     const falta = totalDoc(doc) - montoPagado(doc);
     if (val > falta + 0.5 && avisoSobrepago !== nuevoMonto) {
       setAvisoSobrepago(nuevoMonto);
@@ -489,6 +527,17 @@ function DocumentoPapel({ doc, onClose, onCambio }) {
     }
     const { error } = await supabase.from("pagos").update({ monto: val }).eq("id", id);
     if (!error) onCambio();
+  };
+
+  const editarFechaPago = async (p, f) => {
+    if (f === p.fecha) return;
+    if (!fechaValida(f)) {
+      onCambio();
+      return;
+    }
+    const { error } = await supabase.from("pagos").update({ fecha: f }).eq("id", p.id);
+    if (error) alert("No se pudo cambiar la fecha del pago: " + error.message);
+    onCambio();
   };
 
   const eliminarPago = async (id) => {
@@ -533,7 +582,20 @@ function DocumentoPapel({ doc, onClose, onCambio }) {
 
         <div style={{ padding: "16px 20px" }}>
           <div style={{ fontSize: 18, color: "#2C2C2A", marginBottom: 4, ...HEAD }}>Taller Camejo</div>
-          <div style={{ fontSize: 12, color: "#5F5E5A", marginBottom: 16, ...MONO }}>{fmtFecha(doc.fecha)}</div>
+          <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 8, fontSize: 12, color: "#5F5E5A", marginBottom: 16 }}>
+            <span style={MONO}>{fmtFecha(doc.fecha)}</span>
+            {fechaEdit === null ? (
+              <button className="no-print" onClick={() => setFechaEdit(doc.fecha)} style={{ display: "flex", alignItems: "center", gap: 4, fontSize: 12, padding: "5px 8px", borderRadius: 6, border: "1px solid #D8D3C4", background: "transparent", color: "#2C2C2A" }}>
+                <Pencil size={12} /> Cambiar fecha
+              </button>
+            ) : (
+              <span className="no-print" style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 6 }}>
+                <input type="date" aria-label="Nueva fecha del presupuesto" value={fechaEdit} onChange={(e) => setFechaEdit(e.target.value)} style={{ padding: "6px 8px", borderRadius: 6, fontSize: 13, background: "#fff", border: "1px solid #D8D3C4", color: "#2C2C2A" }} />
+                <button onClick={guardarFecha} style={{ fontSize: 12, padding: "7px 10px", borderRadius: 6, border: "none", background: COLORS.accent, color: "#1A1204" }}>Guardar fecha</button>
+                <button onClick={() => setFechaEdit(null)} style={{ fontSize: 12, padding: "7px 10px", borderRadius: 6, border: "1px solid #D8D3C4", background: "transparent", color: "#5F5E5A" }}>Cancelar</button>
+              </span>
+            )}
+          </div>
 
           <div style={{ fontSize: 14, color: "#2C2C2A", marginBottom: 16 }}>
             <div>
@@ -610,7 +672,7 @@ function DocumentoPapel({ doc, onClose, onCambio }) {
                 <div style={{ display: "flex", flexDirection: "column", gap: 6, marginBottom: 8 }}>
                   {pagos.map((p) => (
                     <div key={p.id} style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 6 }}>
-                      <span style={{ fontSize: 11, flexShrink: 0, color: "#5F5E5A", ...MONO }}>{fmtFecha(p.fecha)}</span>
+                      <input key={"f" + p.fecha} type="date" aria-label="Fecha del pago" defaultValue={p.fecha} onBlur={(e) => editarFechaPago(p, e.target.value)} style={{ padding: "6px 4px", borderRadius: 6, fontSize: 12, background: "#F4F1EA", border: "1px solid #D8D3C4", color: "#2C2C2A" }} />
                       <input
                         key={p.monto}
                         defaultValue={Number(p.monto).toLocaleString("es-AR")}
@@ -667,6 +729,11 @@ function DocumentoPapel({ doc, onClose, onCambio }) {
                   <Plus size={15} />
                 </button>
               </div>
+              {doc.fecha !== nuevaFecha && doc.fecha < hoyLocal() && (
+                <button type="button" onClick={() => setNuevaFecha(doc.fecha)} style={{ marginTop: 8, fontSize: 12, padding: "7px 10px", borderRadius: 6, border: "1px solid #D8D3C4", background: "#F4F1EA", color: "#2C2C2A" }}>
+                  ¿Lo pagó en su momento? Usar la fecha del trabajo ({fmtFecha(doc.fecha)})
+                </button>
+              )}
               {avisoSobrepago && avisoSobrepago === nuevoMonto && (
                 <div style={{ marginTop: 6, fontSize: 12, color: "#A33B2E" }}>
                   Ese pago es mayor a lo que falta cobrar ({fmt(Math.max(0, totalDoc(doc) - montoPagado(doc)))}). Si es correcto, tocá + de nuevo para confirmar.
