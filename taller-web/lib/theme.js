@@ -36,7 +36,14 @@ export const ESTADOS_AUTO = [
 export const estadoAuto = (v) => ESTADOS_AUTO.find((e) => e.value === v) || ESTADOS_AUTO[2];
 
 // Nombre del auto para mostrar ("Chevrolet Onix"). Antes había marca y modelo separados; ahora se usa un solo campo.
-export const nombreAuto = (a) => `${a?.marca || ""} ${a?.modelo || ""}`.trim() || "Auto";
+export const modeloAuto = (a) => `${a?.marca || ""} ${a?.modelo || ""}`.trim();
+// Igual, pero con motor y válvulas ("Chevrolet Onix 1.4 8V"). Si el modelo ya los tiene escritos, no los repite.
+export const nombreAuto = (a) => {
+  const base = modeloAuto(a);
+  const palabras = base.toUpperCase().replace(/,/g, ".").split(/\s+/);
+  const extra = [a?.motor, a?.valvulas].filter((x) => x && !String(x).toUpperCase().split(/\s+/).every((p) => palabras.includes(p)));
+  return [base || "Auto", ...extra].join(" ");
+};
 
 // Categorías de ingresos y egresos.
 export const CATEGORIAS = {

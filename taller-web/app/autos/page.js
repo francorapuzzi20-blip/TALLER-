@@ -2,11 +2,11 @@
 import { useEffect, useRef, useState } from "react";
 import { Plus, Pencil, Check, X, Trash2 } from "lucide-react";
 import { supabase } from "../../lib/supabaseClient";
-import { COLORS, HEAD, MONO, ESTADOS_AUTO, estadoAuto, nombreAuto } from "../../lib/theme";
+import { COLORS, HEAD, MONO, ESTADOS_AUTO, estadoAuto, nombreAuto, modeloAuto } from "../../lib/theme";
 import Shell from "../../components/Shell";
 import Buscador from "../../components/Buscador";
 
-const VACIO = { placa: "", modelo: "", anio: "", km: "", chasis: "" };
+const VACIO = { placa: "", modelo: "", motor: "", valvulas: "", anio: "", km: "", chasis: "" };
 
 // Convierte lo que se escribe en el formulario en los datos que se guardan.
 function datosAuto(f) {
@@ -18,6 +18,9 @@ function datosAuto(f) {
     placa: f.placa.trim().toUpperCase(),
     marca: "",
     modelo: f.modelo.trim(),
+    motor: f.motor.trim().replace(/(\d),(\d)/g, "$1.$2") || null,
+    // "16", "16v" o "16 válvulas" se guardan como "16V".
+    valvulas: f.valvulas.trim().replace(/^(\d+)\s*(v|val|v[aá]lvulas?)?\.?$/i, "$1V") || null,
     anio: num(f.anio),
     km: num(f.km),
     chasis: f.chasis.trim().toUpperCase() || null,
@@ -103,7 +106,9 @@ export default function AutosPage() {
     setEditandoId(a.id);
     setEdit({
       placa: a.placa || "",
-      modelo: nombreAuto(a) === "Auto" ? "" : nombreAuto(a),
+      modelo: modeloAuto(a),
+      motor: a.motor || "",
+      valvulas: a.valvulas || "",
       anio: a.anio ? String(a.anio) : "",
       km: a.km != null ? String(a.km) : "",
       chasis: a.chasis || "",
@@ -153,6 +158,12 @@ export default function AutosPage() {
       </Campo>
       <Campo label="Modelo">
         <input value={f.modelo} onChange={(e) => setF({ ...f, modelo: e.target.value })} placeholder="Chevrolet Onix" style={inputStyle} />
+      </Campo>
+      <Campo label="Motor">
+        <input value={f.motor} onChange={(e) => setF({ ...f, motor: e.target.value })} placeholder="1.8" style={inputStyle} />
+      </Campo>
+      <Campo label="Válvulas">
+        <input value={f.valvulas} onChange={(e) => setF({ ...f, valvulas: e.target.value })} placeholder="16V" style={inputStyle} />
       </Campo>
       <Campo label="Año">
         <input value={f.anio} onChange={(e) => setF({ ...f, anio: e.target.value })} placeholder="2018" inputMode="numeric" style={inputStyle} />

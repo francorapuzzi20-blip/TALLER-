@@ -70,7 +70,7 @@ export default function TurnosPage() {
       .order("fecha", { ascending: true })
       .order("hora", { ascending: true });
     const { data: clientesData } = await supabase.from("clientes").select("id, nombre, telefono").order("nombre");
-    const { data: autosData } = await supabase.from("autos").select("id, placa, marca, modelo, cliente_id, estado").order("placa");
+    const { data: autosData } = await supabase.from("autos").select("id, placa, marca, modelo, motor, valvulas, cliente_id, estado").order("placa");
     setTurnos(turnosData || []);
     setClientes(clientesData || []);
     setAutos(autosData || []);

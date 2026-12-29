@@ -60,7 +60,7 @@ export default function DocumentosPage() {
       .select("*, documento_items(*), pagos(*)")
       .order("fecha", { ascending: false });
     const { data: clientesData } = await supabase.from("clientes").select("id, nombre, telefono").order("nombre");
-    const { data: autosData } = await supabase.from("autos").select("id, placa, marca, modelo, cliente_id, chasis").order("placa");
+    const { data: autosData } = await supabase.from("autos").select("id, placa, marca, modelo, motor, valvulas, anio, cliente_id, chasis").order("placa");
     setDocumentos(docsData || []);
     setClientes(clientesData || []);
     setAutos(autosData || []);

@@ -19,7 +19,7 @@ export default function ClientesPage() {
     setCargando(true);
     const { data, error } = await supabase.from("clientes").select("*").order("created_at", { ascending: false });
     if (!error) setClientes(data || []);
-    const { data: autosData } = await supabase.from("autos").select("cliente_id, placa, marca, modelo, chasis");
+    const { data: autosData } = await supabase.from("autos").select("cliente_id, placa, marca, modelo, motor, valvulas, chasis");
     setAutosTodos(autosData || []);
     setCargando(false);
   };
