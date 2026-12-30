@@ -1,9 +1,10 @@
 "use client";
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { Wrench, Hourglass, Wallet, TrendingUp, TrendingDown, CalendarClock, Phone, ChevronRight } from "lucide-react";
+import { Wrench, Hourglass, Wallet, TrendingUp, TrendingDown, CalendarClock, Banknote, Smartphone, Phone, ChevronRight } from "lucide-react";
 import { supabase } from "../lib/supabaseClient";
 import { COLORS, HEAD, MONO, fmt, hoyLocal, nombreAuto } from "../lib/theme";
+import { traerCaja } from "../lib/caja";
 import Shell from "../components/Shell";
 
 const card = { background: COLORS.panel, border: `1px solid ${COLORS.border}`, borderRadius: 12, boxShadow: "0 2px 10px rgba(0,0,0,0.2)" };
@@ -78,6 +79,7 @@ export default function Dashboard() {
   const [autos, setAutos] = useState([]);
   const [movs, setMovs] = useState([]);
   const [turnos, setTurnos] = useState([]);
+  const [caja, setCaja] = useState(null);
   const [cargando, setCargando] = useState(true);
   const hoy = hoyLocal();
 
@@ -95,6 +97,7 @@ export default function Dashboard() {
       setCargando(false);
     };
     cargar();
+    traerCaja().then(setCaja).catch(() => {});
   }, [hoy]);
 
   const enTaller = autos.filter((a) => a.estado === "En taller");
@@ -129,8 +132,18 @@ export default function Dashboard() {
           <div style={{ display: "flex", flexWrap: "wrap", gap: 12, marginBottom: 24 }}>
             <Numero icon={TrendingUp} label="Ingresó hoy" ancho={220} value={fmt(ingresos)} color={COLORS.income} href="/movimientos" />
             <Numero icon={TrendingDown} label="Gastado hoy" ancho={220} value={fmt(egresos)} color={COLORS.expense} href="/movimientos" />
-            <Numero icon={Wallet} label="Balance del día" ancho={220} value={fmt(balance)} color={balance >= 0 ? COLORS.income : COLORS.expense} />
+            <Numero icon={Wallet} label="Resultado del día" ancho={220} value={fmt(balance)} color={balance >= 0 ? COLORS.income : COLORS.expense} />
           </div>
+
+          {caja && (
+            <>
+              <div style={{ fontSize: 12, letterSpacing: 1, color: COLORS.textMuted, margin: "0 0 8px", textTransform: "uppercase", ...HEAD }}>Plata que hay ahora</div>
+              <div style={{ display: "flex", flexWrap: "wrap", gap: 12, marginBottom: 24 }}>
+                <Numero icon={Banknote} label="Efectivo en caja" ancho={220} value={caja.efectivo.base ? fmt(caja.efectivo.saldo) : "Sin cargar"} color={caja.efectivo.saldo < 0 ? COLORS.expense : COLORS.income} href="/caja" />
+                <Numero icon={Smartphone} label="Mercado Pago" ancho={220} value={caja.cuenta.base ? fmt(caja.cuenta.saldo) : "Sin cargar"} color={caja.cuenta.saldo < 0 ? COLORS.expense : COLORS.steel} href="/caja" />
+              </div>
+            </>
+          )}
 
           <div style={{ display: "flex", flexWrap: "wrap", gap: 16, marginBottom: 24 }}>
             <ListaAutos titulo="En el taller ahora" autos={enTaller} color={COLORS.accent} vacio="No hay autos en el taller." />

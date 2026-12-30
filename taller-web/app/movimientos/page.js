@@ -295,7 +295,7 @@ export default function MovimientosPage() {
       <div style={{ display: "flex", flexWrap: "wrap", gap: 10, marginBottom: 16 }}>
         <Kpi label={vista === "diario" ? "Entró en el día" : "Entró en el mes"} value={fmt(ingresos)} tone={COLORS.income} sub={vista === "mensual" ? <Variacion actual={ingresos} anterior={ingresosAnt} /> : null} />
         <Kpi label={vista === "diario" ? "Salió en el día" : "Salió en el mes"} value={fmt(egresos)} tone={COLORS.expense} sub={vista === "mensual" ? <Variacion actual={egresos} anterior={egresosAnt} invertir /> : null} />
-        <Kpi label="Balance" value={fmt(ingresos - egresos)} tone={ingresos - egresos >= 0 ? COLORS.income : COLORS.expense} />
+        <Kpi label={vista === "diario" ? "Resultado del día" : "Resultado del mes"} value={fmt(ingresos - egresos)} tone={ingresos - egresos >= 0 ? COLORS.income : COLORS.expense} sub="lo que entró menos lo que salió (la plata que hay está en Caja)" />
         <Kpi label="Te deben" value={fmt(teDeben)} tone={COLORS.accent} sub={`${deudores} presupuesto${deudores === 1 ? "" : "s"} con saldo`} />
         <Kpi label="Debés a proveedores" value={fmt(Math.max(0, debesProveedores))} tone={COLORS.expense} sub="cuentas corrientes" />
       </div>
@@ -304,7 +304,7 @@ export default function MovimientosPage() {
       <div style={{ display: "flex", flexWrap: "wrap", gap: 12, marginBottom: 20 }}>
         <div style={{ flex: 1, minWidth: 260, background: COLORS.panel, border: `1px solid ${COLORS.border}`, borderRadius: 10, padding: 14 }}>
           <div style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 13, color: COLORS.text, marginBottom: 10, ...HEAD }}>
-            <Wallet size={15} /> Caja por forma de pago
+            <Wallet size={15} /> Entró y salió por forma de pago
           </div>
           {caja.map(({ fp, entra, sale }) => {
             const Ico = ICONO_PAGO[fp];
