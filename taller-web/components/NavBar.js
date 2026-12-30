@@ -6,11 +6,11 @@ import { COLORS, HEAD } from "../lib/theme";
 
 const ITEMS = [
   { href: "/", label: "Panel general", icon: LayoutGrid },
+  { href: "/caja", label: "Caja", icon: PiggyBank },
   { href: "/clientes", label: "Clientes", icon: Users },
   { href: "/autos", label: "Autos", icon: Car },
   { href: "/turnos", label: "Turnos", icon: CalendarClock },
   { href: "/movimientos", label: "Ingresos y egresos", icon: Wallet },
-  { href: "/caja", label: "Caja", icon: PiggyBank },
   { href: "/documentos", label: "Presupuestos", icon: FileText },
   { href: "/proveedores", label: "Proveedores", icon: Truck },
 ];
