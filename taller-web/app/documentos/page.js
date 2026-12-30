@@ -51,6 +51,7 @@ export default function DocumentosPage() {
   const [documentos, setDocumentos] = useState([]);
   const [clientes, setClientes] = useState([]);
   const [autos, setAutos] = useState([]);
+  const [proveedores, setProveedores] = useState([]);
   const [cargando, setCargando] = useState(true);
   const [vista, setVista] = useState("lista");
   const [filtro, setFiltro] = useState("todos");
@@ -65,6 +66,11 @@ export default function DocumentosPage() {
       .order("fecha", { ascending: false });
     const { data: clientesData } = await supabase.from("clientes").select("id, nombre, telefono").order("nombre");
     const { data: autosData } = await supabase.from("autos").select("id, placa, marca, modelo, motor, valvulas, anio, cliente_id, chasis").order("placa");
+    const { data: provData } = await supabase.from("proveedores").select("id, nombre, proveedor_movs(tipo, monto)").order("nombre");
+    // deuda = compras − pagos: lo que hoy se le debe a cada proveedor.
+    setProveedores(
+      (provData || []).map((p) => ({ id: p.id, nombre: p.nombre, deuda: (p.proveedor_movs || []).reduce((a, m) => a + (m.tipo === "compra" ? Number(m.monto) : -Number(m.monto)), 0) }))
+    );
     setDocumentos(docsData || []);
     setClientes(clientesData || []);
     setAutos(autosData || []);
@@ -198,6 +204,7 @@ export default function DocumentosPage() {
         createPortal(
           <DocumentoPapel
             doc={documentos.find((d) => d.id === docAbierto.id) || docAbierto}
+            proveedores={proveedores}
             onClose={() => setDocAbierto(null)}
             onCambio={refrescarYReabrir}
           />,
@@ -395,7 +402,7 @@ function NuevoDocumento({ clientes, autos, onCancel, onGuardado }) {
   );
 }
 
-function DocumentoPapel({ doc, onClose, onCambio }) {
+function DocumentoPapel({ doc, proveedores, onClose, onCambio }) {
   const total = totalDoc(doc);
   const pagos = doc.pagos || [];
   const pagado = montoPagado(doc);
@@ -410,6 +417,14 @@ function DocumentoPapel({ doc, onClose, onCambio }) {
     setFaltaFecha(false);
   };
   const [nuevaForma, setNuevaForma] = useState("Efectivo");
+  // Quién recibió la plata: "" = el taller; si no, el proveedor al que el cliente le pagó directo.
+  const [nuevoProv, setNuevoProv] = useState("");
+  const provElegido = proveedores.find((p) => p.id === nuevoProv);
+  const cambiarProvPago = async (p, provId) => {
+    const { error } = await supabase.from("pagos").update({ proveedor_id: provId || null }).eq("id", p.id);
+    if (error) alert("No se pudo cambiar quién recibió el pago: " + error.message);
+    onCambio();
+  };
   const [fechaEdit, setFechaEdit] = useState(null);
   const guardarFecha = async () => {
     if (!fechaValida(fechaEdit)) {
@@ -515,11 +530,12 @@ function DocumentoPapel({ doc, onClose, onCambio }) {
       return;
     }
     ocupadoPago.current = true;
-    const { error } = await supabase.from("pagos").insert({ documento_id: doc.id, fecha: nuevaFecha, monto: val, forma_pago: nuevaForma });
+    const { error } = await supabase.from("pagos").insert({ documento_id: doc.id, fecha: nuevaFecha, monto: val, forma_pago: nuevaForma, proveedor_id: nuevoProv || null });
     ocupadoPago.current = false;
     if (!error) {
       setNuevoMonto("");
       setNuevaFecha("");
+      setNuevoProv("");
       setAvisoSobrepago("");
       onCambio();
     } else {
@@ -704,6 +720,17 @@ function DocumentoPapel({ doc, onClose, onCambio }) {
                       <button className="no-print" onClick={() => eliminarPago(p.id)} style={{ background: "transparent", border: "none", color: COLORS.expense }}>
                         <Trash2 size={14} />
                       </button>
+                      {(proveedores.length > 0 || p.proveedor_id) && (
+                        <label style={{ flexBasis: "100%", display: "flex", alignItems: "center", gap: 6, fontSize: 12, color: "#5F5E5A", marginBottom: 6 }}>
+                          Lo recibió
+                          <select aria-label="Quién recibió este pago" value={p.proveedor_id || ""} onChange={(e) => cambiarProvPago(p, e.target.value)} style={{ flex: 1, minWidth: 0, padding: "6px 4px", borderRadius: 6, fontSize: 12, background: p.proveedor_id ? "#F6DFC4" : "#F4F1EA", border: "1px solid #D8D3C4", color: "#2C2C2A" }}>
+                            <option value="">El taller</option>
+                            {proveedores.map((x) => (
+                              <option key={x.id} value={x.id}>Proveedor: {x.nombre}</option>
+                            ))}
+                          </select>
+                        </label>
+                      )}
                     </div>
                   ))}
                 </div>
@@ -718,6 +745,25 @@ function DocumentoPapel({ doc, onClose, onCambio }) {
                 <div style={{ fontSize: 12, color: "#5F5E5A", marginBottom: 6 }}>Cargar un pago: ¿qué día te pagó?</div>
                 <SelectorFecha valor={nuevaFecha} onChange={elegirFechaPago} fechaTrabajo={doc.fecha} claro />
               </div>
+              {proveedores.length > 0 && (
+                <div style={{ marginBottom: 8 }}>
+                  <label style={{ display: "flex", flexDirection: "column", gap: 6, fontSize: 12, color: "#5F5E5A" }}>
+                    ¿Quién recibió la plata?
+                    <select value={nuevoProv} onChange={(e) => setNuevoProv(e.target.value)} style={{ padding: "8px 6px", borderRadius: 6, fontSize: 13, background: nuevoProv ? "#F6DFC4" : "#F4F1EA", border: "1px solid #D8D3C4", color: "#2C2C2A" }}>
+                      <option value="">El taller</option>
+                      {proveedores.map((x) => (
+                        <option key={x.id} value={x.id}>Proveedor: {x.nombre}</option>
+                      ))}
+                    </select>
+                  </label>
+                  {provElegido && (
+                    <div style={{ marginTop: 6, fontSize: 12, color: "#5F5E5A" }}>
+                      {provElegido.deuda > 0 ? `Hoy le debés ${fmt(provElegido.deuda)} a ${provElegido.nombre}.` : `Hoy no le debés nada a ${provElegido.nombre}: el pago va a quedar a tu favor.`} Este pago le baja la deuda al cliente y también la tuya con el proveedor.
+                      {provElegido.deuda > 0 && parseMonto(nuevoMonto) > provElegido.deuda && <span style={{ color: "#A33B2E" }}> Ojo: es más de lo que le debés, la diferencia queda a tu favor.</span>}
+                    </div>
+                  )}
+                </div>
+              )}
               <div className="no-print" style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
                 <input
                   value={nuevoMonto}
@@ -794,7 +840,7 @@ function DocumentoPapel({ doc, onClose, onCambio }) {
             {confirmarBorrado ? (
               <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 8, fontSize: 13, color: "#A33A2E" }}>
                 <span>
-                  ¿Borrar este presupuesto?{(doc.pagos || []).length > 0 ? " También se borran sus pagos y los ingresos que generaron." : ""} No se puede deshacer.
+                  ¿Borrar este presupuesto?{(doc.pagos || []).length > 0 ? " También se borran sus pagos y los ingresos que generaron (y lo descontado a proveedores, si el cliente les pagó directo)." : ""} No se puede deshacer.
                 </span>
                 <button onClick={borrarDocumento} disabled={borrando} style={{ padding: "8px 12px", borderRadius: 6, background: "#A33A2E", color: "#fff", border: "none", fontSize: 13 }}>
                   {borrando ? "Borrando..." : "Sí, borrar"}

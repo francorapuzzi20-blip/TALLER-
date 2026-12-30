@@ -455,6 +455,8 @@ function CuentaProveedor({ proveedor, movs, onVolver, onCambio }) {
                     No
                   </button>
                 </div>
+              ) : m.pago_id ? (
+                <span style={{ fontSize: 10, color: COLORS.textMuted, width: 62, textAlign: "center" }}>se edita en presupuesto</span>
               ) : (
                 <button onClick={() => setBorrandoId(m.id)} title="Borrar" style={{ background: "transparent", border: "none", color: COLORS.textMuted, cursor: "pointer", padding: 4 }}>
                   <Trash2 size={14} />

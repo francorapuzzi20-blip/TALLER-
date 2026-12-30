@@ -79,7 +79,7 @@ export default function MovimientosPage() {
       supabase.from("movimientos").select("*").order("fecha", { ascending: false }).order("created_at", { ascending: false }),
       supabase.from("documentos").select("id, tipo, estado, fecha, cliente_nombre, auto_label, documento_items(*), pagos(*)").order("fecha", { ascending: false }),
     ]);
-    const pm = await supabase.from("proveedor_movs").select("proveedor_id, tipo, monto");
+    const pm = await supabase.from("proveedor_movs").select("id, proveedor_id, tipo, monto, pago_id");
     setProvMovs(pm.data || []);
     setMovimientos(m.data || []);
     setDocs(d.data || []);
@@ -103,6 +103,7 @@ export default function MovimientosPage() {
   const teDeben = docs.reduce((a, d) => a + saldo(d), 0);
   // Igual que en Proveedores: un saldo a favor con uno no descuenta lo que se le debe a otro.
   const saldosProv = provMovs.reduce((acc, m) => ({ ...acc, [m.proveedor_id]: (acc[m.proveedor_id] || 0) + (m.tipo === "compra" ? Number(m.monto) : -Number(m.monto)) }), {});
+  const pagosDirectos = new Set(provMovs.filter((m) => m.pago_id).map((m) => m.id));
   const debesProveedores = Object.values(saldosProv).reduce((a, x) => a + Math.max(0, x), 0);
   const deudores = docs.filter((d) => saldo(d) > 0).length;
 
@@ -389,7 +390,8 @@ export default function MovimientosPage() {
           )}
           {visibles.map((m, i) => {
             const automatico = !!m.pago_id || !!m.prov_mov_id;
-            const origen = m.prov_mov_id ? "proveedores" : "presupuesto";
+            // Si el cliente le pagó directo al proveedor, el pago se maneja desde el presupuesto.
+            const origen = m.prov_mov_id && !pagosDirectos.has(m.prov_mov_id) ? "proveedores" : "presupuesto";
             const doc = m.documento_id ? docPorId[m.documento_id] : null;
             return (
               <div key={m.id} style={{ padding: "12px 16px", background: COLORS.panel, borderTop: i ? `1px solid ${COLORS.border}` : "none" }}>
