@@ -3,42 +3,9 @@ import { useEffect, useState } from "react";
 import { Plus, Clock, Phone, Trash2, Pencil, Check, X, MessageCircle, Car, UserPlus } from "lucide-react";
 import { supabase } from "../../lib/supabaseClient";
 import { COLORS, HEAD, MONO, hoyLocal, nombreAuto } from "../../lib/theme";
+import { fechaLinda, linkWhatsApp, mensajeTurno, avisarCambioTurnos } from "../../lib/turnos";
 import Shell from "../../components/Shell";
 import Buscador, { opcionesClienteAuto } from "../../components/Buscador";
-
-const DIAS = ["Domingo", "Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado"];
-
-function sumarDias(fecha, n) {
-  const [y, m, d] = fecha.split("-").map(Number);
-  const dt = new Date(y, m - 1, d + n);
-  const p = (x) => String(x).padStart(2, "0");
-  return `${dt.getFullYear()}-${p(dt.getMonth() + 1)}-${p(dt.getDate())}`;
-}
-
-function fechaLinda(fecha, hoy) {
-  if (fecha === hoy) return "Hoy";
-  if (fecha === sumarDias(hoy, 1)) return "Mañana";
-  const [y, m, d] = fecha.split("-").map(Number);
-  const dt = new Date(y, m - 1, d);
-  const p = (x) => String(x).padStart(2, "0");
-  return `${DIAS[dt.getDay()]} ${p(d)}/${p(m)}${y !== Number(hoy.slice(0, 4)) ? "/" + y : ""}`;
-}
-
-// Arma el link de WhatsApp a partir de un teléfono argentino.
-function linkWhatsApp(tel, texto) {
-  let n = String(tel || "").replace(/\D/g, "");
-  if (!n) return null;
-  if (n.startsWith("0")) n = n.slice(1);
-  if (!n.startsWith("54")) n = "549" + n;
-  return `https://wa.me/${n}?text=${encodeURIComponent(texto)}`;
-}
-
-function cuandoTexto(fecha, hoy) {
-  const f = fechaLinda(fecha, hoy);
-  if (f === "Hoy") return "hoy";
-  if (f === "Mañana") return "mañana";
-  return "el " + f;
-}
 
 export default function TurnosPage() {
   const hoy = hoyLocal();
@@ -75,6 +42,7 @@ export default function TurnosPage() {
     setClientes(clientesData || []);
     setAutos(autosData || []);
     setCargando(false);
+    avisarCambioTurnos();
   };
 
   useEffect(() => {
@@ -279,10 +247,7 @@ export default function TurnosPage() {
             </div>
             <div style={{ borderRadius: 8, overflow: "hidden", border: `1px solid ${COLORS.border}` }}>
               {items.map((t, i) => {
-                const wa = linkWhatsApp(
-                  t.telefono,
-                  `Hola ${t.cliente_nombre || ""}! Te recordamos tu turno en el taller ${cuandoTexto(t.fecha, hoy)} a las ${String(t.hora || "").slice(0, 5)} hs${t.servicio ? " (" + t.servicio + ")" : ""}. ¡Te esperamos!`
-                );
+                const wa = linkWhatsApp(t.telefono, mensajeTurno(t, hoy));
                 return (
                   <div key={t.id} style={{ padding: "12px 16px", background: t.llegado ? COLORS.incomeDim : COLORS.panel, borderTop: i ? `1px solid ${COLORS.border}` : "none" }}>
                     {editandoId === t.id ? (

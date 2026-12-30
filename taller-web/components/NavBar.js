@@ -1,8 +1,10 @@
 "use client";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { LayoutGrid, Users, Car, Wallet, Wrench, CalendarClock, FileText, Truck, PiggyBank } from "lucide-react";
 import { COLORS, HEAD } from "../lib/theme";
+import { traerTurnosProximos, DIAS_AVISO } from "../lib/turnos";
 
 const ITEMS = [
   { href: "/", label: "Panel general", icon: LayoutGrid },
@@ -17,6 +19,20 @@ const ITEMS = [
 
 export default function NavBar() {
   const pathname = usePathname();
+  // Turnos de hoy y los próximos días que todavía no llegaron.
+  const [proximos, setProximos] = useState(0);
+  useEffect(() => {
+    const contar = () => traerTurnosProximos().then((l) => setProximos(l.filter((t) => !t.llegado).length)).catch(() => {});
+    contar();
+    window.addEventListener("turnos-cambio", contar);
+    return () => window.removeEventListener("turnos-cambio", contar);
+  }, []);
+  const aviso = (it) =>
+    it.href === "/turnos" && proximos > 0 ? (
+      <span title={`Turnos de hoy y los próximos ${DIAS_AVISO} días`} style={{ minWidth: 18, height: 18, padding: "0 5px", borderRadius: 9, background: COLORS.accent, color: "#1A1204", fontSize: 11, fontWeight: 600, display: "inline-flex", alignItems: "center", justifyContent: "center" }}>
+        {proximos}
+      </span>
+    ) : null;
 
   return (
     <>
@@ -71,6 +87,7 @@ export default function NavBar() {
               >
                 <it.icon size={17} />
                 {it.label}
+                {aviso(it)}
               </div>
             </Link>
           );
@@ -123,6 +140,7 @@ export default function NavBar() {
               >
                 <it.icon size={14} />
                 {it.label}
+                {aviso(it)}
               </div>
             </Link>
           );

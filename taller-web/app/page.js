@@ -1,10 +1,11 @@
 "use client";
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { Wrench, Hourglass, Wallet, TrendingUp, TrendingDown, CalendarClock, Banknote, Smartphone, Phone, ChevronRight } from "lucide-react";
+import { Wrench, Hourglass, Wallet, TrendingUp, TrendingDown, CalendarClock, Banknote, Smartphone, Phone, ChevronRight, MessageCircle } from "lucide-react";
 import { supabase } from "../lib/supabaseClient";
 import { COLORS, HEAD, MONO, fmt, hoyLocal, nombreAuto } from "../lib/theme";
 import { traerCaja } from "../lib/caja";
+import { traerTurnosProximos, fechaLinda, linkWhatsApp, mensajeTurno, DIAS_AVISO } from "../lib/turnos";
 import Shell from "../components/Shell";
 
 const card = { background: COLORS.panel, border: `1px solid ${COLORS.border}`, borderRadius: 12, boxShadow: "0 2px 10px rgba(0,0,0,0.2)" };
@@ -75,6 +76,43 @@ function ListaAutos({ titulo, autos, color, vacio }) {
   );
 }
 
+// Recordatorio: turnos de hoy y de los próximos días.
+function TurnosProximos({ turnos, hoy }) {
+  const faltan = turnos.filter((t) => !t.llegado).length;
+  return (
+    <div style={{ ...card, overflow: "hidden", marginBottom: 24, borderColor: faltan ? `${COLORS.accent}88` : COLORS.border }}>
+      <Link href="/turnos" style={{ display: "flex", alignItems: "center", gap: 8, padding: "12px 14px", fontSize: 14, color: faltan ? COLORS.accent : COLORS.textMuted, background: faltan ? COLORS.accentDim : "transparent", ...HEAD }}>
+        <CalendarClock size={16} />
+        <span style={{ flex: 1 }}>{turnos.length ? `Turnos de hoy y los próximos ${DIAS_AVISO} días (${turnos.length})` : `No hay turnos para hoy ni los próximos ${DIAS_AVISO} días`}</span>
+        <ChevronRight size={16} />
+      </Link>
+      {turnos.map((t) => {
+        const wa = !t.llegado && linkWhatsApp(t.telefono, mensajeTurno(t, hoy));
+        return (
+          <div key={t.id} style={{ display: "flex", alignItems: "center", gap: 10, padding: "10px 14px", borderTop: `1px solid ${COLORS.border}` }}>
+            <div style={{ width: 92, flexShrink: 0 }}>
+              <div style={{ fontSize: 12, color: t.fecha === hoy ? COLORS.accent : COLORS.steel, ...HEAD }}>{fechaLinda(t.fecha, hoy)}</div>
+              <div style={{ fontSize: 13, color: COLORS.text, ...MONO }}>{String(t.hora || "").slice(0, 5)}</div>
+            </div>
+            <div style={{ flex: 1, minWidth: 0 }}>
+              <div style={{ fontSize: 14, color: COLORS.text }}>
+                {t.cliente_nombre}
+                {t.llegado && <span style={{ color: COLORS.income }}> · llegó</span>}
+              </div>
+              <div style={{ fontSize: 12, color: COLORS.textMuted }}>{[t.auto_label, t.servicio].filter(Boolean).join(" · ")}</div>
+            </div>
+            {wa && (
+              <a href={wa} target="_blank" rel="noreferrer" aria-label={`Recordarle el turno a ${t.cliente_nombre} por WhatsApp`} style={{ display: "flex", alignItems: "center", gap: 4, flexShrink: 0, fontSize: 12, padding: "8px 10px", borderRadius: 6, border: "1px solid #25D366", color: "#25D366" }}>
+                <MessageCircle size={14} /> Avisarle
+              </a>
+            )}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
 export default function Dashboard() {
   const [autos, setAutos] = useState([]);
   const [movs, setMovs] = useState([]);
@@ -89,11 +127,11 @@ export default function Dashboard() {
       const [a, m, t] = await Promise.all([
         supabase.from("autos").select("*, clientes(nombre, telefono)").in("estado", ["En taller", "En espera"]).order("created_at", { ascending: false }),
         supabase.from("movimientos").select("*").eq("fecha", hoy),
-        supabase.from("turnos").select("*").eq("fecha", hoy).order("hora"),
+        traerTurnosProximos().catch(() => null),
       ]);
       setAutos(a.data || []);
       setMovs(m.data || []);
-      setTurnos(t.data || []);
+      setTurnos(t);
       setCargando(false);
     };
     cargar();
@@ -120,6 +158,8 @@ export default function Dashboard() {
             <div style={{ fontSize: 22, color: COLORS.text, ...HEAD }}>{saludo}</div>
             <div style={{ fontSize: 13, color: COLORS.textMuted }}>{fechaLarga.charAt(0).toUpperCase() + fechaLarga.slice(1)}</div>
           </div>
+
+          {turnos ? <TurnosProximos turnos={turnos} hoy={hoy} /> : <div style={{ fontSize: 13, color: COLORS.expense, marginBottom: 24 }}>No se pudieron cargar los turnos. Actualizá la página.</div>}
 
           <div style={{ fontSize: 12, letterSpacing: 1, color: COLORS.textMuted, marginBottom: 8, textTransform: "uppercase", ...HEAD }}>Autos</div>
 
@@ -148,26 +188,6 @@ export default function Dashboard() {
           <div style={{ display: "flex", flexWrap: "wrap", gap: 16, marginBottom: 24 }}>
             <ListaAutos titulo="En el taller ahora" autos={enTaller} color={COLORS.accent} vacio="No hay autos en el taller." />
             <ListaAutos titulo="En espera" autos={enEspera} color={COLORS.steel} vacio="No hay autos en espera." />
-          </div>
-
-          <div style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 14, color: COLORS.text, marginBottom: 8, ...HEAD }}>
-            <CalendarClock size={15} /> Turnos de hoy ({turnos.length})
-          </div>
-          <div style={{ ...card, overflow: "hidden" }}>
-            {turnos.length === 0 ? (
-              <div style={{ padding: 14, fontSize: 13, color: COLORS.textMuted }}>No hay turnos para hoy.</div>
-            ) : (
-              turnos.map((t, i) => (
-                <div key={t.id} style={{ display: "flex", justifyContent: "space-between", gap: 8, padding: "10px 14px", borderTop: i ? `1px solid ${COLORS.border}` : "none", fontSize: 13, color: COLORS.text }}>
-                  <span>
-                    <span style={{ color: t.llegado ? COLORS.income : COLORS.accent, ...MONO }}>{String(t.hora || "").slice(0, 5)}</span> · {t.cliente_nombre}
-                    {t.llegado ? <span style={{ color: COLORS.income }}> · llegó</span> : null}
-                    {t.auto_label ? <span style={{ color: COLORS.textMuted }}> · {t.auto_label}</span> : null}
-                  </span>
-                  <span style={{ color: COLORS.textMuted }}>{t.servicio}</span>
-                </div>
-              ))
-            )}
           </div>
 
           <Link href="/movimientos" style={{ display: "inline-flex", alignItems: "center", gap: 4, marginTop: 16, fontSize: 13, color: COLORS.textMuted }}>
