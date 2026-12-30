@@ -1,5 +1,6 @@
 import { supabase } from "./supabaseClient";
 import { hoyLocal } from "./theme";
+import { sumarDias } from "./turnos";
 
 // Los dos lugares donde está la plata. Las transferencias y las tarjetas van a Mercado Pago.
 export const LUGARES = [
@@ -34,23 +35,26 @@ export function calcularCaja(cajaMovs, movimientos) {
       .filter((c) => c.tipo === "saldo" && c.lugar === id)
       .sort((a, b) => (a.fecha === b.fecha ? (a.created_at < b.created_at ? 1 : -1) : a.fecha < b.fecha ? 1 : -1))[0];
     if (!base) {
-      porLugar[id] = { base: null, saldo: null, detalle: [], sinForma: 0 };
+      porLugar[id] = { base: null, saldo: null, detalle: [], anteriores: [], sinForma: 0 };
       continue;
     }
     const vale = (x) => x.fecha <= hoy && despues(x, base);
-    const lineas = [
-      ...propios.filter((m) => lugarDe(m.forma_pago) === id && vale(m)).map((m) => ({ id: m.id, fecha: m.fecha, created_at: m.created_at, texto: m.concepto, monto: m.tipo === "ingreso" ? Number(m.monto) : -Number(m.monto) })),
+    const todas = [
+      ...propios.filter((m) => lugarDe(m.forma_pago) === id && m.fecha <= hoy).map((m) => ({ id: m.id, fecha: m.fecha, created_at: m.created_at, texto: m.concepto, monto: m.tipo === "ingreso" ? Number(m.monto) : -Number(m.monto) })),
       ...cajaMovs
-        .filter((c) => c.tipo === "traspaso" && vale(c))
+        .filter((c) => c.tipo === "traspaso" && c.fecha <= hoy)
         .map((c) => {
           const sale = c.lugar === id;
           const otro = LUGARES.find((l) => l.id !== id).label;
           return { id: c.id, traspaso: true, fecha: c.fecha, created_at: c.created_at, texto: sale ? `Pasado a ${otro}` : `Pasado desde ${otro}`, monto: sale ? -Number(c.monto) : Number(c.monto) };
         }),
     ].sort((a, b) => (a.fecha === b.fecha ? (a.created_at < b.created_at ? -1 : 1) : a.fecha < b.fecha ? -1 : 1));
+    const lineas = todas.filter(vale);
+    // Lo último que ya estaba incluido en lo que se contó: se muestra, pero no suma ni resta.
+    const anteriores = todas.filter((l) => !vale(l)).reverse().slice(0, 15);
     let saldo = Number(base.monto);
     const detalle = lineas.map((l) => ({ ...l, saldoLuego: (saldo += l.monto) })).reverse();
-    porLugar[id] = { base, saldo, detalle, sinForma: propios.filter((m) => !lugarDe(m.forma_pago) && vale(m)).length };
+    porLugar[id] = { base, saldo, detalle, anteriores, sinForma: propios.filter((m) => !lugarDe(m.forma_pago) && vale(m)).length };
   }
   return porLugar;
 }
@@ -59,7 +63,7 @@ export async function traerCaja() {
   const cajaMovs = await traerTodo(() => supabase.from("caja_movs").select("*").order("created_at").order("id"));
   const bases = cajaMovs.filter((c) => c.tipo === "saldo").map((c) => c.fecha).sort();
   const movimientos = bases.length
-    ? await traerTodo(() => supabase.from("movimientos").select("id, tipo, concepto, monto, fecha, forma_pago, created_at, pagos(proveedor_id), proveedor_movs(pago_id)").gte("fecha", bases[0]).order("created_at").order("id"))
+    ? await traerTodo(() => supabase.from("movimientos").select("id, tipo, concepto, monto, fecha, forma_pago, created_at, pagos(proveedor_id), proveedor_movs(pago_id)").gte("fecha", sumarDias(bases[0], -30)).order("created_at").order("id"))
     : [];
   return calcularCaja(cajaMovs, movimientos);
 }

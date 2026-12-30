@@ -12,6 +12,7 @@ const inputStyle = { background: COLORS.panelAlt, border: `1px solid ${COLORS.bo
 const boton = (color, fondo) => ({ display: "flex", alignItems: "center", justifyContent: "center", gap: 6, padding: "9px 14px", borderRadius: 8, border: `1px solid ${color}`, background: fondo || "transparent", color, fontSize: 13, cursor: "pointer", ...HEAD });
 const ICONO = { efectivo: Banknote, cuenta: Smartphone };
 const COLOR = { efectivo: COLORS.income, cuenta: COLORS.steel };
+const horaDe = (c) => new Date(c).toLocaleTimeString("es-AR", { hour: "2-digit", minute: "2-digit", hour12: false });
 const nombre = (id) => LUGARES.find((l) => l.id === id).label;
 
 export default function CajaPage() {
@@ -115,7 +116,7 @@ export default function CajaPage() {
               {base && saldo < 0 && <div style={{ fontSize: 12, color: COLORS.expense, marginTop: 2 }}>Da negativo: falta cargar un ingreso o hay que corregir el saldo.</div>}
               {base && (
                 <div style={{ fontSize: 11, color: COLORS.textMuted, marginTop: 4 }}>
-                  Contado el {fmtFecha(base.fecha)}: {fmt(base.monto)}
+                  Contado el {fmtFecha(base.fecha)} a las {horaDe(base.created_at)}: {fmt(base.monto)}
                 </div>
               )}
               {contando === id ? (
@@ -192,7 +193,7 @@ export default function CajaPage() {
 
       {listos.length > 0 && (
         <>
-          <div style={{ fontSize: 13, color: COLORS.textMuted, marginBottom: 8, ...HEAD }}>Qué entró y qué salió desde que contaste</div>
+          <div style={{ fontSize: 13, color: COLORS.textMuted, marginBottom: 8, ...HEAD }}>Qué entró y qué salió</div>
           <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginBottom: 10 }}>
             {LUGARES.map((l) => (
               <button key={l.id} onClick={() => setVer(l.id)} style={boton(ver === l.id ? COLORS.accent : COLORS.textMuted, ver === l.id ? `${COLORS.accent}22` : null)}>
@@ -202,7 +203,7 @@ export default function CajaPage() {
           </div>
           {actual.sinForma > 0 && <div style={{ fontSize: 12, color: COLORS.accent, marginBottom: 8 }}>Hay {actual.sinForma} movimiento(s) sin forma de pago: no se suman hasta que les pongas una.</div>}
           <div style={{ ...card, overflow: "hidden" }}>
-            {actual.detalle.length === 0 && <div style={{ padding: 20, textAlign: "center", fontSize: 13, color: COLORS.textMuted }}>{actual.base ? "Todavía no hubo movimientos." : `Primero cargá cuánto hay en ${nombre(ver)}.`}</div>}
+            {actual.detalle.length === 0 && <div style={{ padding: 20, textAlign: "center", fontSize: 13, color: COLORS.textMuted }}>{actual.base ? `Nada nuevo desde que contaste (${fmtFecha(actual.base.fecha, true)} a las ${horaDe(actual.base.created_at)}). Lo próximo que cargues va a aparecer acá.` : `Primero cargá cuánto hay en ${nombre(ver)}.`}</div>}
             {actual.detalle.map((l, i) => (
               <div key={l.id} style={{ display: "flex", alignItems: "center", gap: 10, padding: "10px 14px", borderTop: i ? `1px solid ${COLORS.border}` : "none" }}>
                 <div style={{ flex: 1, minWidth: 0 }}>
@@ -230,6 +231,26 @@ export default function CajaPage() {
               </div>
             ))}
           </div>
+          {actual.anteriores.length > 0 && (
+            <>
+              <div style={{ fontSize: 13, color: COLORS.textMuted, margin: "16px 0 4px", ...HEAD }}>Antes de contar</div>
+              <div style={{ fontSize: 11, color: COLORS.textMuted, marginBottom: 8 }}>Ya está incluido en lo que contaste: no vuelve a sumar ni a restar.</div>
+              <div style={{ ...card, overflow: "hidden", opacity: 0.75 }}>
+                {actual.anteriores.map((l, i) => (
+                  <div key={l.id} style={{ display: "flex", alignItems: "center", gap: 10, padding: "10px 14px", borderTop: i ? `1px solid ${COLORS.border}` : "none" }}>
+                    <div style={{ flex: 1, minWidth: 0 }}>
+                      <div style={{ fontSize: 13, color: COLORS.text }}>{l.texto}</div>
+                      <div style={{ fontSize: 11, color: COLORS.textMuted, ...MONO }}>{fmtFecha(l.fecha, true)}</div>
+                    </div>
+                    <div style={{ fontSize: 13, whiteSpace: "nowrap", color: l.monto >= 0 ? COLORS.income : COLORS.expense, ...MONO }}>
+                      {l.monto >= 0 ? "+" : "−"}
+                      {fmt(Math.abs(l.monto))}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </>
+          )}
         </>
       )}
     </Shell>
