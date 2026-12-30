@@ -408,6 +408,15 @@ function DocumentoPapel({ doc, proveedores, onClose, onCambio }) {
   const pagado = montoPagado(doc);
   const restante = Math.max(total - pagado, 0);
 
+  // El navegador imprime el título de la página arriba de la hoja (y lo usa como nombre del PDF).
+  useEffect(() => {
+    const anterior = document.title;
+    document.title = "Presupuesto";
+    return () => {
+      document.title = anterior;
+    };
+  }, []);
+
   const [nuevoMonto, setNuevoMonto] = useState("");
   // Sin fecha puesta de antemano: hay que elegir qué día se cobró.
   const [nuevaFecha, setNuevaFecha] = useState("");
